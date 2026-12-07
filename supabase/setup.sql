@@ -1,7 +1,7 @@
+﻿-- ============================================================================
+-- Grain Stock Manager â€” Database Schema
 -- ============================================================================
--- Grain Stock Manager — Database Schema
--- ============================================================================
--- Run this entire file in Supabase SQL Editor (Dashboard → SQL Editor → New query)
+-- Run this entire file in Supabase SQL Editor (Dashboard â†’ SQL Editor â†’ New query)
 -- Creates: 6 tables + indexes + RLS policies + history triggers
 -- ============================================================================
 
@@ -25,15 +25,19 @@ CREATE UNIQUE INDEX IF NOT EXISTS crops_name_unique
 -- RLS: Only logged-in users can read/write
 ALTER TABLE public.crops ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "crops_select" ON public.crops;
 CREATE POLICY "crops_select" ON public.crops
     FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "crops_insert" ON public.crops;
 CREATE POLICY "crops_insert" ON public.crops
     FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "crops_update" ON public.crops;
 CREATE POLICY "crops_update" ON public.crops
     FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "crops_delete" ON public.crops;
 CREATE POLICY "crops_delete" ON public.crops
     FOR DELETE TO authenticated USING (true);
 
@@ -68,15 +72,19 @@ CREATE INDEX IF NOT EXISTS lots_seller_idx ON public.lots (seller);
 -- RLS
 ALTER TABLE public.lots ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "lots_select" ON public.lots;
 CREATE POLICY "lots_select" ON public.lots
     FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "lots_insert" ON public.lots;
 CREATE POLICY "lots_insert" ON public.lots
     FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "lots_update" ON public.lots;
 CREATE POLICY "lots_update" ON public.lots
     FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "lots_delete" ON public.lots;
 CREATE POLICY "lots_delete" ON public.lots
     FOR DELETE TO authenticated USING (true);
 
@@ -112,15 +120,19 @@ CREATE INDEX IF NOT EXISTS sales_date_idx ON public.sales (sale_date DESC);
 -- RLS
 ALTER TABLE public.sales ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "sales_select" ON public.sales;
 CREATE POLICY "sales_select" ON public.sales
     FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "sales_insert" ON public.sales;
 CREATE POLICY "sales_insert" ON public.sales
     FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "sales_update" ON public.sales;
 CREATE POLICY "sales_update" ON public.sales
     FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "sales_delete" ON public.sales;
 CREATE POLICY "sales_delete" ON public.sales
     FOR DELETE TO authenticated USING (true);
 
@@ -151,15 +163,19 @@ CREATE INDEX IF NOT EXISTS expenses_date_idx ON public.expenses (expense_date DE
 -- RLS
 ALTER TABLE public.expenses ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "expenses_select" ON public.expenses;
 CREATE POLICY "expenses_select" ON public.expenses
     FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "expenses_insert" ON public.expenses;
 CREATE POLICY "expenses_insert" ON public.expenses
     FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "expenses_update" ON public.expenses;
 CREATE POLICY "expenses_update" ON public.expenses
     FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "expenses_delete" ON public.expenses;
 CREATE POLICY "expenses_delete" ON public.expenses
     FOR DELETE TO authenticated USING (true);
 
@@ -192,15 +208,19 @@ CREATE INDEX IF NOT EXISTS payments_date_idx ON public.payments (payment_date DE
 -- RLS
 ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "payments_select" ON public.payments;
 CREATE POLICY "payments_select" ON public.payments
     FOR SELECT TO authenticated USING (true);
 
+DROP POLICY IF EXISTS "payments_insert" ON public.payments;
 CREATE POLICY "payments_insert" ON public.payments
     FOR INSERT TO authenticated WITH CHECK (true);
 
+DROP POLICY IF EXISTS "payments_update" ON public.payments;
 CREATE POLICY "payments_update" ON public.payments
     FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
 
+DROP POLICY IF EXISTS "payments_delete" ON public.payments;
 CREATE POLICY "payments_delete" ON public.payments
     FOR DELETE TO authenticated USING (true);
 
@@ -209,7 +229,7 @@ CREATE POLICY "payments_delete" ON public.payments
 -- ----------------------------------------------------------------------------
 -- Every INSERT/UPDATE/DELETE on lots, sales, expenses, payments, crops
 -- writes a row here with old_values and new_values (JSONB).
--- Triggers handle this automatically — app code never writes to history.
+-- Triggers handle this automatically â€” app code never writes to history.
 
 CREATE TABLE IF NOT EXISTS public.history (
     id              bigserial PRIMARY KEY,
@@ -226,13 +246,14 @@ CREATE TABLE IF NOT EXISTS public.history (
 CREATE INDEX IF NOT EXISTS history_table_record_idx ON public.history (table_name, record_id);
 CREATE INDEX IF NOT EXISTS history_changed_at_idx ON public.history (changed_at DESC);
 
--- RLS (read-only for users — only triggers write here)
+-- RLS (read-only for users â€” only triggers write here)
 ALTER TABLE public.history ENABLE ROW LEVEL SECURITY;
 
+DROP POLICY IF EXISTS "history_select" ON public.history;
 CREATE POLICY "history_select" ON public.history
     FOR SELECT TO authenticated USING (true);
 
--- No INSERT/UPDATE/DELETE policies — only triggers can write
+-- No INSERT/UPDATE/DELETE policies â€” only triggers can write
 
 -- ----------------------------------------------------------------------------
 -- HISTORY TRIGGERS
@@ -296,7 +317,7 @@ CREATE TRIGGER trg_payments_history
     FOR EACH ROW EXECUTE FUNCTION public.log_history();
 
 -- ----------------------------------------------------------------------------
--- HELPER VIEWS (Optional — for easier querying from app)
+-- HELPER VIEWS (Optional â€” for easier querying from app)
 -- ----------------------------------------------------------------------------
 
 -- View: lots with crop name joined
@@ -360,7 +381,7 @@ GRANT SELECT ON public.v_lots, public.v_sales, public.v_expenses, public.v_payme
 -- DONE
 -- ----------------------------------------------------------------------------
 -- After running this:
--- 1. Go to Storage → Create bucket 'receipts' (Private)
--- 2. Go to Authentication → Users → Create shared login
+-- 1. Go to Storage â†’ Create bucket 'receipts' (Private)
+-- 2. Go to Authentication â†’ Users â†’ Create shared login
 -- 3. Update config.js with your Supabase URL and anon key
--- 4. Push to GitHub → GitHub Pages deploys automatically
+-- 4. Push to GitHub â†’ GitHub Pages deploys automatically

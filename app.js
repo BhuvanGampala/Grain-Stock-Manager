@@ -11,21 +11,23 @@
  */
 
 import { supabase } from "./supabase.js";
-import { showScreen, initAuth } from "./auth.js";
+import { initAuth } from "./auth.js";
+import { loadScreen, initScreen } from "./screens.js";
+import { setSupabase } from "./db.js";
 
 /**
  * Map of screen names to their section IDs in index.html.
  * Each screen is a <section> element with this ID.
  */
 const SCREENS = {
-  login: "screen-login",
-  dashboard: "screen-dashboard",
-  lots: "screen-lots",
-  sales: "screen-sales",
-  expenses: "screen-expenses",
-  crops: "screen-crops",
-  payments: "screen-payments",
-  history: "screen-history"
+  login: "login-screen",
+  dashboard: "dashboard-screen",
+  lots: "lots-screen",
+  sales: "sales-screen",
+  expenses: "expenses-screen",
+  crops: "crops-screen",
+  payments: "payments-screen",
+  history: "history-screen"
 };
 
 /**
@@ -39,6 +41,9 @@ let currentScreen = null;
  * Checks for an existing Supabase session and routes to the right screen.
  */
 async function initApp() {
+  // Set up Supabase client in db.js
+  setSupabase(supabase);
+
   // Initialize auth (checks session, sets up listeners)
   await initAuth();
 
@@ -62,7 +67,7 @@ async function initApp() {
  *
  * @param {string} screenName - One of the keys in SCREENS
  */
-function showScreen(screenName) {
+async function showScreen(screenName) {
   const screenId = SCREENS[screenName];
   if (!screenId) {
     console.error(`Unknown screen: ${screenName}`);
@@ -75,6 +80,9 @@ function showScreen(screenName) {
     if (el) el.classList.add("hidden");
   });
 
+  // Load screen HTML dynamically
+  await loadScreen(screenName);
+
   // Show the requested screen
   const screenEl = document.getElementById(screenId);
   if (screenEl) {
@@ -84,7 +92,10 @@ function showScreen(screenName) {
     // Update nav button active state
     updateActiveNav(screenName);
 
-    // Notify the screen it's now visible (for screens that need to refresh data)
+    // Initialize screen module (idempotent - only runs once due to dataset.loaded)
+    await initScreen(screenName);
+
+    // Notify the screen it's now visible
     screenEl.dispatchEvent(new CustomEvent("screen:show", { detail: { screenName } }));
   }
 }

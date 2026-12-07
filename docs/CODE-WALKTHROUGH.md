@@ -4,47 +4,51 @@ This document explains every file in plain language. Updated after each build st
 
 ---
 
-## Stage 1: Project Scaffold (Current)
+## Stage 2: Dynamic Screen Loading + Database Layer (Current)
 
 ### Root Files
 
 | File | What It Does |
 |------|--------------|
-| `index.html` | **App shell.** Contains the header, bottom navigation, and one `<section>` for each of the 8 screens (Login, Dashboard, Lots, Sales, Expenses, Crops, Payments, History). Also has the loading overlay, toast container, and image modal. Loads Chart.js from CDN and `app.js` as the entry point. |
+| `index.html` | **App shell.** Contains the header, bottom navigation, and empty `<section>` containers for each of the 8 screens. Screen HTML is fetched dynamically from `screens/*.html`. Also has the loading overlay, toast container, and image modal. Loads Chart.js from CDN and `app.js` as the entry point. |
 | `style.css` | **All styles.** Mobile-first with CSS custom properties for colors, spacing, touch targets. Supports light/dark mode automatically. Big buttons (48px min), readable text (16px base), numeric keypads on number inputs. Components: forms, cards, tables, badges, modals, nav bar, stats grid, charts, empty states, photo preview. |
-| `app.js` | **Main router + global wiring.** Exports `showScreen(name)` to switch between screens by hiding/showing `<section>` elements. Sets up bottom nav click handlers. Checks Supabase session on load and routes to Dashboard (if logged in) or Login (if not). Exports `showLoading()`, `hideLoading()`, `showToast()` for global UI feedback. |
+| `app.js` | **Main router + global wiring.** Exports `showScreen(name)` to switch between screens by hiding/showing `<section>` elements. Dynamically loads screen HTML via `loadScreen()` from `screens.js`, then calls `initScreen()` to run the screen's init function. Sets up bottom nav click handlers. Checks Supabase session on load and routes to Dashboard (if logged in) or Login (if not). Calls `setSupabase(supabase)` to wire the client into `db.js`. Exports `showLoading()`, `hideLoading()`, `showToast()` for global UI feedback. |
 | `supabase.js` | **Creates the Supabase client.** Imports `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `config.js`. Creates one client instance with `persistSession: true` so login survives page reloads. Exports `supabase` for all other files to import. |
-| `config.js` | **Runtime config.** Exports `SUPABASE_URL` and `SUPABASE_ANON_KEY` as empty strings — **Bhuvan fills these in after creating the Supabase project**. No secrets here; the anon key is public by design. |
+| `config.js` | **Runtime config.** Exports `SUPABASE_URL` and `SUPABASE_ANON_KEY` — both filled in with the project's values. No secrets here; the anon key is public by design. |
 | `auth.js` | **Login/logout/session.** `initAuth()` wires up the login form and logout button. `handleLogin()` calls `supabase.auth.signInWithPassword()`. `handleLogout()` calls `supabase.auth.signOut()`. Listens for `onAuthStateChange` to auto-redirect on login/logout. Exports `getCurrentUserEmail()` and `isLoggedIn()` for other screens. |
+| `db.js` | **Database CRUD layer.** Single module for all Supabase operations. Exports `setSupabase(client)` to receive the client from `app.js`. Exports objects: `crops`, `lots`, `sales`, `expenses`, `payments`, `helpers`. Each provides `create*`, `get*`, `update*`, `delete*` methods. `helpers` includes `remainingStock()` and `totalProfit()`. |
+| `calculations.js` | **All business logic in one file.** Pure functions: `remainingStock`, `validateSale`, `costPerQuintal`, `profitOnSale`, `totalProfit`, `profitByCrop`, `resultStatus`, `storageDays`, `pendingBuyer`, `pendingFarmer`, `formatINR`, `formatDate`, `formatDateInput`, `todayInputFormat`, `lotCostPerQuintal`, `paymentStatusClass`, `profitStatusClass`. |
+| `screens.js` | **Dynamic screen loader.** Fetches screen HTML from `screens/*.html` via `fetch()`, caches it in a `Map`, injects into the corresponding `<section>`. Maintains a `screenModules` map of init functions (registered by each screen module). Exports `loadScreen(name)`, `initScreen(name)`, `registerScreenModule(name, fn)`, `getScreenElement(name)`. |
 | `manifest.json` | **PWA manifest.** Tells the browser the app name, icons, theme color, display mode (standalone), and start URL. Required for "Add to Home Screen". |
 | `pwa-sw.js` | **Service worker.** Caches static assets so the app works offline after first visit. Updates cache on new deployments. |
-| `README.md` | **Project overview.** What the app does, tech stack, folder structure, setup checklist (11 steps), formatting rules, security notes. |
+| `README.md` | **Project overview.** What the app does, tech stack, folder structure, setup checklist, formatting rules, security notes. |
 | `docs/CODE-WALKTHROUGH.md` | **This file.** Per-file explanations. Extended after each stage. |
 
-### Screens Folder (Empty placeholders for now)
+### Screens Folder
 
-| File | Will Contain |
+| File | What It Does |
 |------|--------------|
-| `screens/login.html` | Login form markup (moved from index.html later) |
-| `screens/dashboard.html` | Dashboard markup |
-| `screens/lots.html` | Lots list + add/edit purchase form |
-| `screens/sales.html` | Sales list + record/edit sale form |
-| `screens/expenses.html` | Expenses list + add/edit expense form |
-| `screens/crops.html` | Crops list + add/edit crop form |
-| `screens/payments.html` | Payments list + add/edit payment form |
-| `screens/history.html` | History list |
+| `screens/login.html` | Login form markup with email/password inputs. |
+| `screens/dashboard.html` | Dashboard with stats grid, pending money cards, chart canvas, per-crop breakdown table. |
+| `screens/lots.html` | Lots list + add/edit purchase form (crop, date, seller, bags, kg/bag, rate, notes). |
+| `screens/sales.html` | Sales list + record/edit sale form. |
+| `screens/expenses.html` | Expenses list + add/edit expense form. |
+| `screens/crops.html` | Crops list + add/edit crop form. |
+| `screens/payments.html` | Payments list + add/edit payment form. |
+| `screens/history.html` | History table (date, table, record ID, operation, changed by). |
+| `screens/lots.js` | **Lots screen module.** Handles adding/editing lots, listing lots, crop filtering. Imports `resultStatus` from calculations. Uses `SHARED_USER_EMAIL` constant for `created_by`/`updated_by` audit fields. Strips generated columns (`qty_quintals`, `cost_total`) before DB insert. Registers itself via `registerScreenModule("lots", initLotsScreen)`. |
 
 ### Supabase Folder
 
-| File | Will Contain |
+| File | What It Does |
 |------|--------------|
-| `supabase/setup.sql` | Six tables + RLS policies + triggers for history log |
+| `supabase/setup.sql` | Six tables + RLS policies + history triggers + helper views. Idempotent: uses `DROP POLICY IF EXISTS` before each `CREATE POLICY`. `qty_quintals` and `cost_total` are `GENERATED ALWAYS` columns (computed by DB). |
 
 ### GitHub Workflows
 
-| File | Will Contain |
+| File | What It Does |
 |------|--------------|
-| `.github/workflows/keep-alive.yml` | Scheduled job (every 3 days) that pings Supabase to prevent project pause |
+| `.github/workflows/keep-alive.yml` | Scheduled job (every 3 days) that pings Supabase REST API to prevent project pause. Uses GitHub secrets `SUPABASE_URL` and `SUPABASE_ANON_KEY`. |
 
 ---
 
@@ -53,24 +57,46 @@ This document explains every file in plain language. Updated after each build st
 1. Browser loads `index.html`
 2. `app.js` runs (type="module")
 3. `initApp()` in `app.js`:
+   - Calls `setSupabase(supabase)` to wire client into `db.js`
    - Calls `initAuth()` from `auth.js` — sets up login form + auth state listener
    - Checks `supabase.auth.getSession()`
    - If session exists → `showScreen("dashboard")`
    - If no session → `showScreen("login")`
    - Sets up bottom nav click handlers
-4. User sees Login or Dashboard
+4. `showScreen()` dynamically loads the screen HTML via `loadScreen()` from `screens.js`, injects it, then calls `initScreen()` which invokes the screen module's init function (e.g., `initLotsScreen`).
+5. User sees Login or Dashboard
 
 ---
 
 ## Screen Router (`showScreen` in `app.js`)
 
-- All 8 screens are `<section>` elements in `index.html` with IDs like `screen-dashboard`, `screen-lots`, etc.
+- All 8 screens are empty `<section>` elements in `index.html` with IDs like `login-screen`, `lots-screen`, etc.
 - Only one screen is visible at a time (others have `.hidden` class)
-- `showScreen("dashboard")`:
+- `showScreen("lots")`:
   1. Adds `.hidden` to all screen sections
-  2. Removes `.hidden` from `screen-dashboard`
-  3. Updates bottom nav active button
-  4. Fires `screen:show` event on the screen element (screens listen for this to refresh data)
+  2. Calls `loadScreen("lots")` — fetches `screens/lots.html`, caches, injects into section
+  3. Removes `.hidden` from `lots-screen`
+  4. Updates bottom nav active button
+  5. Calls `initScreen("lots")` — runs `initLotsScreen()` (registered by `screens/lots.js`)
+  6. Fires `screen:show` event on the screen element
+
+---
+
+## Dynamic Screen Loading (`screens.js`)
+
+- **Cache:** Screen HTML is cached in a `Map` after first fetch so subsequent navigations are instant.
+- **Module registration:** Each screen module (e.g., `screens/lots.js`) calls `registerScreenModule("lots", initLotsScreen)` at the bottom. `screens.js` maintains a `screenModules` Map.
+- **Init is idempotent:** `loadScreen()` checks `section.dataset.loaded` before fetching. `initScreen()` only runs if a module is registered.
+- **No build step:** Uses native `fetch()` and ES modules. Works on GitHub Pages.
+
+---
+
+## Database Layer (`db.js`)
+
+- **Client injection:** `setSupabase(client)` is called once from `app.js`. All CRUD functions use this shared client.
+- **Pattern:** Each table exports an object with `create*`, `get*`, `update*`, `delete*` methods.
+- **Generated columns:** `lots.qty_quintals` and `lots.cost_total` are `GENERATED ALWAYS` in the DB. The app strips these fields before insert/update (see `screens/lots.js`).
+- **Audit fields:** `created_by` and `updated_by` are set to the shared login email (`SHARED_USER_EMAIL`) in screen modules.
 
 ---
 
@@ -152,18 +178,33 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 
 ---
 
-## Next Stages (Planned)
+## Supabase Schema (`supabase/setup.sql`)
 
-| Stage | Files to Create | What They Add |
-|-------|-----------------|---------------|
-| 2 | `supabase/setup.sql` | Database schema: 6 tables + RLS + history triggers |
-| 3 | `screens/login.html` (extracted), `db.js` | Login screen separated, database CRUD layer |
-| 4 | `screens/crops.html`, `screens/lots.html`, `screens/sales.html`, `screens/expenses.html`, `db.js` (extended) | Crops, Lots, Sales, Expenses screens with forms + crop picker |
-| 5 | `calculations.js` | **All business logic in one file** |
-| 6 | `screens/dashboard.html`, chart code in app/dashboard module | Dashboard stats, per-crop breakdown, Chart.js chart |
-| 7 | `payments.js`, `screens/payments.html`, `screens/history.html` | Payments pending logic, History screen |
-| 8 | `upload.js`, `export.js`, `manifest.json`, `pwa-sw.js` | Photo upload, CSV export, PWA |
-| 9 | `.github/workflows/keep-alive.yml` | Supabase keep-alive workflow |
+### Tables
+| Table | Purpose |
+|-------|---------|
+| `crops` | Master list of crop types (name unique, case-insensitive) |
+| `lots` | Purchase lots (crop, date, seller, bags, kg/bag, rate; qty & cost are generated) |
+| `sales` | Sales against lots (buyer, date, qty, rate, godown rent, receipt path) |
+| `expenses` | Transport, labour, bags, other costs (linked to lot or general) |
+| `payments` | Money received from buyers or paid to farmers |
+| `history` | Audit log (auto-populated by triggers; read-only for users) |
+
+### RLS Policies
+- All tables have RLS enabled.
+- Authenticated users can SELECT/INSERT/UPDATE/DELETE (permissive for shared login).
+- `history` has no INSERT/UPDATE/DELETE policies — only triggers can write.
+
+### History Triggers
+- Generic `log_history()` function attached to all 5 data tables.
+- Captures `old_values` and `new_values` as JSONB.
+- `changed_by` extracted from JWT email claim.
+
+### Helper Views
+- `v_lots`: lots joined with crop name
+- `v_sales`: sales joined with lot + crop info
+- `v_expenses`: expenses joined with crop name (via lot)
+- `v_payments`: payments joined with linked record info
 
 ---
 
@@ -178,6 +219,7 @@ export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
 7. **Indian formatting** — `formatINR()` and `formatDate()` used everywhere for display
 8. **Big touch targets** — all interactive elements ≥ 48px
 9. **Accessible** — labels on inputs, ARIA on modals, semantic HTML
+10. **Generated columns** — `qty_quintals` and `cost_total` are computed by the DB, not sent by the app
 
 ---
 
@@ -190,18 +232,18 @@ index.html
         │     └── config.js
         ├── auth.js
         │     └── supabase.js
-        ├── style.css (loaded via <link>)
-        ├── Chart.js (CDN)
-        └── [screen modules loaded later]
-              ├── calculations.js (pure functions)
+        ├── db.js
+        │     └── supabase.js (injected via setSupabase)
+        ├── screens.js
+        │     ├── app.js (circular import for showScreen, SCREENS)
+        │     ├── db.js
+        │     └── calculations.js
+        └── screens/*.js (screen modules)
+              ├── registerScreenModule() from screens.js
               ├── db.js
-              │     └── supabase.js
-              ├── payments.js
-              │     └── calculations.js, db.js
-              ├── upload.js
-              │     └── supabase.js
-              └── export.js
-                    └── db.js
+              ├── calculations.js
+              ├── supabase.js
+              └── app.js (showLoading, showToast, etc.)
 ```
 
 ---
@@ -220,7 +262,22 @@ index.html
 | Chart.js from CDN | Zero config, no build step |
 | Photo resize in browser | Saves bandwidth, fits Supabase free tier |
 | Keep-alive workflow | Free Supabase pauses after ~1 week of inactivity |
+| Dynamic screen loading | Smaller initial page load; screens fetched on demand |
+| Generated DB columns | DB computes qty/cost; app only sends raw inputs |
 
 ---
 
-*End of Stage 1 walkthrough. This file will grow with each stage.*
+## Next Stages (Planned)
+
+| Stage | Files to Create | What They Add |
+|-------|-----------------|---------------|
+| 3 | `screens/sales.js`, `screens/expenses.js`, `screens/crops.js`, `screens/payments.js` | Full CRUD for remaining screens |
+| 4 | `screens/dashboard.js` | Dashboard stats, per-crop breakdown, Chart.js chart |
+| 5 | `screens/history.js` | History screen with audit log display |
+| 6 | `upload.js`, `export.js` | Photo upload/resize, CSV export |
+| 7 | Service worker registration in `app.js` | PWA installability |
+| 8 | GitHub Actions secrets | Keep-alive workflow activation |
+
+---
+
+*End of Stage 2 walkthrough.*

@@ -1,0 +1,66 @@
+<div class="screen" id="dashboard-screen">
+  <div class="screen-header">
+    <h2 id="dashboard-title" class="screen-header-title">Dashboard</h2>
+    <select id="dashboard-crop-filter" class="filter-select" aria-label="Filter by crop">
+      <option value="">All Crops</option>
+    </select>
+  </div>
+
+  <!-- Stats Grid -->
+  <div class="stats-grid" role="region" aria-label="Summary statistics">
+    <div class="stat-card">
+      <p class="stat-label">Current Stock (Quintals)</p>
+      <p id="stat-stock" class="stat-value">0</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Money Invested</p>
+      <p id="stat-invested" class="stat-value">₹0</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Profit So Far</p>
+      <p id="stat-profit" class="stat-value">₹0</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Net Profit</p>
+      <p id="stat-net-profit" class="stat-value">₹0</p>
+    </div>
+  </div>
+
+  <!-- Pending Money -->
+  <div class="stats-grid" role="region" aria-label="Pending money">
+    <div class="stat-card">
+      <p class="stat-label">Pending from Buyers</p>
+      <p id="stat-pending-buyers" class="stat-value text-danger">₹0</p>
+    </div>
+    <div class="stat-card">
+      <p class="stat-label">Owed to Farmers</p>
+      <p id="stat-owed-farmers" class="stat-value text-warning">₹0</p>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="chart-container" role="img" aria-label="Purchases, sales, and profit over time chart">
+    <canvas id="dashboard-chart" aria-hidden="true"></canvas>
+  </div>
+
+  <!-- Per-Crop Breakdown -->
+  <div class="card">
+    <div class="card-header">
+      <h3 class="card-title">Per-Crop Breakdown</h3>
+    </div>
+    <div class="table-container">
+      <table id="crop-breakdown-table">
+        <thead>
+          <tr>
+            <th>Crop</th>
+            <th class="text-right">Stock (Qtl)</th>
+            <th class="text-right">Invested</th>
+            <th class="text-right">Sold (Qtl)</th>
+            <th class="text-right">Profit</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+</div>

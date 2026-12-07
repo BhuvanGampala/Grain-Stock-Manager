@@ -1,0 +1,45 @@
+<div class="screen" id="crops-screen">
+  <div class="screen-header">
+    <h2 id="crops-title" class="screen-header-title">Crops</h2>
+  </div>
+
+  <!-- Add/Edit Crop Form -->
+  <div id="crop-form" class="card hidden" aria-labelledby="crop-form-title">
+    <div class="card-header">
+      <h3 id="crop-form-title" class="card-title">Add New Crop</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-crop" aria-label="Close form">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <form id="form-crop" novalidate>
+      <input type="hidden" id="crop-id" name="id">
+
+      <div class="form-group">
+        <label for="crop-name" class="form-label">Crop Name <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="text" id="crop-name" name="name" class="form-input" required aria-required="true" placeholder="e.g., Paddy">
+      </div>
+
+      <div class="flex gap-sm mt-md">
+        <button type="submit" class="btn btn-primary flex-1" id="btn-save-crop">Save Crop</button>
+        <button type="button" class="btn btn-secondary" id="btn-cancel-crop-form">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Crops List -->
+  <div id="crops-list" role="region" aria-label="List of crops">
+    <!-- Populated by JavaScript -->
+  </div>
+
+  <!-- Empty State -->
+  <div id="crops-empty" class="empty-state hidden">
+    <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+    </svg>
+    <h3 class="empty-state-title">No Crops Yet</h3>
+    <p class="empty-state-text">Tap "Add Crop" to add your first crop type</p>
+  </div>
+</div>

@@ -1,0 +1,76 @@
+<div class="screen" id="expenses-screen">
+  <div class="screen-header">
+    <h2 id="expenses-title" class="screen-header-title">Expenses</h2>
+    <select id="expenses-crop-filter" class="filter-select" aria-label="Filter expenses by crop">
+      <option value="">All Crops</option>
+    </select>
+  </div>
+
+  <!-- Add/Edit Expense Form (hidden by default) -->
+  <div id="expense-form" class="card hidden" aria-labelledby="expense-form-title">
+    <div class="card-header">
+      <h3 id="expense-form-title" class="card-title">Add New Expense</h3>
+      <button type="button" class="btn btn-ghost btn-sm" id="btn-cancel-expense" aria-label="Close form">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18"/>
+          <line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <form id="form-expense" novalidate>
+      <input type="hidden" id="expense-id" name="id">
+
+      <div class="form-group">
+        <label for="expense-type" class="form-label">Type <span class="text-danger" aria-hidden="true">*</span></label>
+        <select id="expense-type" name="type" class="form-select" required aria-required="true">
+          <option value="">Select type</option>
+          <option value="transport">Transport</option>
+          <option value="labour">Labour</option>
+          <option value="bags">Bags</option>
+          <option value="other">Other</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="expense-amount" class="form-label">Amount (₹) <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="number" id="expense-amount" name="amount" class="form-input" required aria-required="true" min="1" step="0.01" inputmode="decimal" placeholder="e.g., 500.00">
+      </div>
+
+      <div class="form-group">
+        <label for="expense-lot" class="form-label">Linked Lot (Optional)</label>
+        <select id="expense-lot" name="lot_id" class="form-select">
+          <option value="">No link</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="expense-date" class="form-label">Expense Date <span class="text-danger" aria-hidden="true">*</span></label>
+        <input type="date" id="expense-date" name="expense_date" class="form-input" required aria-required="true">
+      </div>
+
+      <div class="form-group">
+        <label for="expense-notes" class="form-label">Notes (Optional)</label>
+        <textarea id="expense-notes" name="notes" class="form-textarea" placeholder="Any additional details"></textarea>
+      </div>
+
+      <div class="flex gap-sm mt-md">
+        <button type="submit" class="btn btn-primary flex-1" id="btn-save-expense">Save Expense</button>
+        <button type="button" class="btn btn-secondary" id="btn-cancel-expense-form">Cancel</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Expenses List -->
+  <div id="expenses-list" role="region" aria-label="List of expenses">
+    <!-- Populated by JavaScript -->
+  </div>
+
+  <!-- Empty State -->
+  <div id="expenses-empty" class="empty-state hidden">
+    <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
+      <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+    </svg>
+    <h3 class="empty-state-title">No Expenses Yet</h3>
+    <p class="empty-state-text">Tap "Add Expense" to record your first expense</p>
+  </div>
+</div>

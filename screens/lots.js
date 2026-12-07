@@ -3,20 +3,15 @@
  * Handles adding/editing lots (purchases), listing lots, and crop filtering.
  */
 
-import { registerScreenModule } from "../screens.js";
-import { crops, lots } from "../db.js";
-import { formatINR, formatDate, formatDateInput, todayInputFormat, remainingStock, validateSale, costPerQuintal, profitStatusClass, resultStatus } from "../calculations.js";
-import { supabase } from "../supabase.js";
-import { showLoading, hideLoading, showToast, getScreenElement, SCREENS } from "../app.js";
-
-/**
- * Shared login email used as created_by / updated_by for audit trails.
- * Matches the user created in Supabase Auth → Users.
- */
-const SHARED_USER_EMAIL = "bhuvangampala1904@gmail.com";
+import { getScreenElement, registerScreenModule } from "../screens.js";
+import { crops, lots, sales } from "../db.js";
+import { formatINR, formatDate, formatDateInput, todayInputFormat, remainingStock } from "../calculations.js";
+import { showLoading, hideLoading, showToast } from "../app.js";
+import { requireUserEmail, escapeHtml } from "./screen-utils.js";
 
 let allCrops = [];
 let allLots = [];
+let allSales = [];
 let currentFilterCropId = "";
 let editingLotId = null;
 
@@ -53,6 +48,28 @@ async function loadCrops() {
   }
 }
 
+/** Create a crop from the purchase form's special dropdown choice. */
+async function handleQuickAddCrop(event) {
+  if (event.target.value !== "__add_crop__") return;
+  const name = prompt("Enter the new crop name:")?.trim();
+  if (!name) {
+    event.target.value = "";
+    return;
+  }
+
+  try {
+    const email = await requireUserEmail();
+    const crop = await crops.createCrop({ name, created_by: email });
+    await loadCrops();
+    event.target.value = crop.id;
+    showToast("Crop added");
+  } catch (err) {
+    console.error("Failed to add crop:", err);
+    showToast(err.code === "23505" ? "That crop already exists" : "Could not add crop");
+    event.target.value = "";
+  }
+}
+
 /**
  * Populates all crop dropdown selects.
  */
@@ -73,6 +90,12 @@ function populateCropDropdowns() {
         option.textContent = crop.name;
         select.appendChild(option);
       });
+      if (id === "lot-crop") {
+        const addOption = document.createElement("option");
+        addOption.value = "__add_crop__";
+        addOption.textContent = "+ Add a new crop";
+        select.appendChild(addOption);
+      }
       select.value = currentValue;
     }
   });
@@ -84,6 +107,8 @@ function populateCropDropdowns() {
 function setupEventListeners() {
   const section = getScreenElement("lots");
   if (!section) return;
+  if (section.dataset.handlersBound === "true") return;
+  section.dataset.handlersBound = "true";
 
   // Add Purchase button
   const btnAddLot = document.getElementById("btn-add-lot");
@@ -116,6 +141,9 @@ function setupEventListeners() {
       renderLotsList();
     });
   }
+
+  const cropSelect = document.getElementById("lot-crop");
+  if (cropSelect) cropSelect.addEventListener("change", handleQuickAddCrop);
 
   // Live calculation updates
   ["lot-num-bags", "lot-kg-per-bag", "lot-rate"].forEach(id => {
@@ -212,11 +240,15 @@ async function handleLotSubmit(event) {
     return;
   }
 
-  const qtyQuintals = (numBags * kgPerBag) / 100;
-  const costTotal = qtyQuintals * ratePerQuintal;
-
   // Strip GENERATED ALWAYS columns (qty_quintals, cost_total) - DB computes them
-  // Add created_by / updated_by for audit trail
+  let email;
+  try {
+    email = await requireUserEmail();
+  } catch (err) {
+    showToast(err.message);
+    return;
+  }
+
   const lotData = {
     crop_id: cropId,
     purchase_date: purchaseDate,
@@ -225,8 +257,8 @@ async function handleLotSubmit(event) {
     kg_per_bag: kgPerBag,
     rate_per_quintal: ratePerQuintal,
     notes: notes.trim(),
-    created_by: SHARED_USER_EMAIL,
-    updated_by: SHARED_USER_EMAIL
+    updated_by: email,
+    ...(editingLotId ? {} : { created_by: email })
   };
 
   showLoading(editingLotId ? "Updating purchase..." : "Saving purchase...");
@@ -255,12 +287,21 @@ async function handleLotSubmit(event) {
  */
 async function loadAndRenderLots() {
   try {
-    allLots = await lots.getAllLots();
+    [allLots, allSales] = await Promise.all([lots.getAllLots(), sales.getAllSales()]);
+    populateSellerSuggestions();
     renderLotsList();
   } catch (err) {
     console.error("Failed to load lots:", err);
     showToast("Failed to load purchases");
   }
+}
+
+/** Reuse seller names from earlier purchases as typing suggestions. */
+function populateSellerSuggestions() {
+  const datalist = document.getElementById("seller-suggestions");
+  if (!datalist) return;
+  const sellers = [...new Set(allLots.map(lot => lot.seller).filter(Boolean))];
+  datalist.innerHTML = sellers.map(seller => `<option value="${escapeHtml(seller)}"></option>`).join("");
 }
 
 /**
@@ -289,20 +330,21 @@ function renderLotsList() {
   // Build lots list HTML
   listEl.innerHTML = filteredLots.map(lot => {
     const crop = allCrops.find(c => c.id === lot.crop_id);
-    const cropName = crop ? crop.name : "Unknown";
-    const status = resultStatus(lot.cost_total, false); // Not sold check would need sales data
+    const cropName = escapeHtml(crop ? crop.name : "Unknown");
+    const seller = escapeHtml(lot.seller);
+    const stockRemaining = remainingStock(lot, allSales.filter(sale => sale.lot_id === lot.id));
 
     return `
       <div class="card lot-card" data-lot-id="${lot.id}">
         <div class="flex justify-between items-start">
           <div>
             <h4 class="font-medium">${cropName}</h4>
-            <p class="text-sm text-muted">${formatDate(lot.purchase_date)} • ${lot.seller}</p>
+            <p class="text-sm text-muted">${formatDate(lot.purchase_date)} • ${seller}</p>
           </div>
-          <span class="badge ${status.class}">${status.status}</span>
+          <span class="badge badge-neutral">${stockRemaining.toFixed(3)} Qtl left</span>
         </div>
         <div class="flex justify-between mt-sm text-sm">
-          <span>${lot.qty_quintals} Qtl (${lot.num_bags} bags × ${lot.kg_per_bag}kg)</span>
+          <span>${lot.qty_quintals} Qtl purchased (${lot.num_bags} bags × ${lot.kg_per_bag}kg)</span>
           <span class="font-medium">${formatINR(lot.cost_total)}</span>
         </div>
         <div class="flex justify-between mt-xs text-sm text-muted">

@@ -253,7 +253,35 @@ DROP POLICY IF EXISTS "history_select" ON public.history;
 CREATE POLICY "history_select" ON public.history
     FOR SELECT TO authenticated USING (true);
 
--- No INSERT/UPDATE/DELETE policies â€” only triggers can write
+-- ----------------------------------------------------------------------------
+-- RECEIPT STORAGE POLICIES
+-- ----------------------------------------------------------------------------
+-- Create the 'receipts' bucket separately in the Supabase dashboard and keep
+-- it private. These policies let the shared authenticated account upload,
+-- read, replace, and delete objects in this bucket only.
+
+DROP POLICY IF EXISTS "receipts_select_authenticated" ON storage.objects;
+CREATE POLICY "receipts_select_authenticated" ON storage.objects
+    FOR SELECT TO authenticated
+    USING (bucket_id = 'receipts');
+
+DROP POLICY IF EXISTS "receipts_insert_authenticated" ON storage.objects;
+CREATE POLICY "receipts_insert_authenticated" ON storage.objects
+    FOR INSERT TO authenticated
+    WITH CHECK (bucket_id = 'receipts');
+
+DROP POLICY IF EXISTS "receipts_update_authenticated" ON storage.objects;
+CREATE POLICY "receipts_update_authenticated" ON storage.objects
+    FOR UPDATE TO authenticated
+    USING (bucket_id = 'receipts')
+    WITH CHECK (bucket_id = 'receipts');
+
+DROP POLICY IF EXISTS "receipts_delete_authenticated" ON storage.objects;
+CREATE POLICY "receipts_delete_authenticated" ON storage.objects
+    FOR DELETE TO authenticated
+    USING (bucket_id = 'receipts');
+
+-- The history table has no user INSERT/UPDATE/DELETE policies; only triggers write there.
 
 -- ----------------------------------------------------------------------------
 -- HISTORY TRIGGERS
@@ -370,8 +398,9 @@ SELECT
     END AS crop_name
 FROM public.payments p
 LEFT JOIN public.sales s ON p.direction = 'received' AND p.link_id = s.id
+LEFT JOIN public.lots ls ON p.direction = 'received' AND s.lot_id = ls.id
 LEFT JOIN public.lots l ON p.direction = 'paid' AND p.link_id = l.id
-LEFT JOIN public.crops c ON s.lot_id = l.id AND l.crop_id = c.id
+LEFT JOIN public.crops c ON ls.crop_id = c.id
 LEFT JOIN public.crops cl ON l.crop_id = cl.id;
 
 -- Grant select on views to authenticated

@@ -11,24 +11,10 @@
  */
 
 import { supabase } from "./supabase.js";
-import { initAuth } from "./auth.js";
+import { bindAuthControls, initAuth } from "./auth.js";
 import { loadScreen, initScreen } from "./screens.js";
 import { setSupabase } from "./db.js";
-
-/**
- * Map of screen names to their section IDs in index.html.
- * Each screen is a <section> element with this ID.
- */
-const SCREENS = {
-  login: "login-screen",
-  dashboard: "dashboard-screen",
-  lots: "lots-screen",
-  sales: "sales-screen",
-  expenses: "expenses-screen",
-  crops: "crops-screen",
-  payments: "payments-screen",
-  history: "history-screen"
-};
+import { SCREENS } from "./screen-map.js";
 
 /**
  * Current screen being displayed.
@@ -46,9 +32,11 @@ async function initApp() {
 
   // Initialize auth (checks session, sets up listeners)
   await initAuth();
+  bindAuthControls();
 
   // Get the session after auth initialization
   const { data: { session } } = await supabase.auth.getSession();
+  bindAuthControls(Boolean(session));
 
   if (session) {
     // User is logged in — show dashboard
@@ -74,29 +62,35 @@ async function showScreen(screenName) {
     return;
   }
 
-  // Hide all screens
-  Object.values(SCREENS).forEach(id => {
-    const el = document.getElementById(id);
-    if (el) el.classList.add("hidden");
-  });
+  try {
+    // Load before hiding the current screen so a network failure doesn't leave a blank page.
+    await loadScreen(screenName);
+    // The login form is injected on demand, so bind its handler after injection.
+    bindAuthControls();
 
-  // Load screen HTML dynamically
-  await loadScreen(screenName);
+    Object.values(SCREENS).forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
 
-  // Show the requested screen
-  const screenEl = document.getElementById(screenId);
-  if (screenEl) {
+    const screenEl = document.getElementById(screenId);
+    if (!screenEl) throw new Error(`Section not found: ${screenId}`);
     screenEl.classList.remove("hidden");
     currentScreen = screenName;
 
     // Update nav button active state
     updateActiveNav(screenName);
+    const navigation = document.querySelector(".app-nav");
+    if (navigation) navigation.classList.toggle("hidden", screenName === "login");
 
     // Initialize screen module (idempotent - only runs once due to dataset.loaded)
     await initScreen(screenName);
 
     // Notify the screen it's now visible
     screenEl.dispatchEvent(new CustomEvent("screen:show", { detail: { screenName } }));
+  } catch (err) {
+    console.error(`Unable to open ${screenName} screen:`, err);
+    showToast(`Could not open ${screenName}. Please try again.`);
   }
 }
 
@@ -181,7 +175,7 @@ function showToast(message, durationMs = 3000) {
 }
 
 // Export functions for other modules to use
-export { showScreen, showLoading, hideLoading, showToast, SCREENS };
+export { showScreen, showLoading, hideLoading, showToast };
 
 // Initialize the app when the DOM is ready
 if (document.readyState === "loading") {

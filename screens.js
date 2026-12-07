@@ -6,36 +6,22 @@
  * has its own module that initializes when the screen is shown.
  */
 
-import { supabase } from "./supabase.js";
-import { showScreen, showLoading, hideLoading, showToast, SCREENS } from "./app.js";
-import { initAuth, getCurrentUserEmail } from "./auth.js";
-import { crops, lots, sales, expenses, payments, helpers } from "./db.js";
-import {
-  remainingStock,
-  validateSale,
-  costPerQuintal,
-  profitOnSale,
-  totalProfit,
-  profitByCrop,
-  resultStatus,
-  storageDays,
-  pendingBuyer,
-  pendingFarmer,
-  formatINR,
-  formatDate,
-  formatDateInput,
-  todayInputFormat,
-  saleRevenue,
-  lotCostPerQuintal,
-  paymentStatusClass,
-  profitStatusClass
-} from "./calculations.js";
+import { SCREENS } from "./screen-map.js";
 
 // Cache for loaded screen HTML
 const screenCache = new Map();
 
 // Map of screen names to their module initialization functions
 const screenModules = new Map();
+
+// Screen behavior modules are loaded only when their screen is first opened.
+const screenModuleLoaders = {
+  lots: () => import("./screens/lots.js"),
+  sales: () => import("./screens/sales.js"),
+  expenses: () => import("./screens/expenses.js"),
+  crops: () => import("./screens/crops.js")
+};
+const screenModulePromises = new Map();
 
 /**
  * Loads a screen's HTML from the screens/ folder and injects it into the DOM.
@@ -47,14 +33,12 @@ const screenModules = new Map();
 export async function loadScreen(screenName) {
   const sectionId = SCREENS[screenName];
   if (!sectionId) {
-    console.error(`Unknown screen: ${screenName}`);
-    return;
+    throw new Error(`Unknown screen: ${screenName}`);
   }
 
   const section = document.getElementById(sectionId);
   if (!section) {
-    console.error(`Section not found: ${sectionId}`);
-    return;
+    throw new Error(`Section not found: ${sectionId}`);
   }
 
   // If already loaded, just return
@@ -83,7 +67,7 @@ export async function loadScreen(screenName) {
     section.dataset.loaded = "true";
   } catch (err) {
     console.error(`Error loading screen ${screenName}:`, err);
-    showToast(`Failed to load ${screenName} screen`);
+    throw err;
   }
 }
 
@@ -95,14 +79,20 @@ export async function loadScreen(screenName) {
  * @returns {Promise<void>}
  */
 export async function initScreen(screenName) {
-  const initFn = screenModules.get(screenName);
-  if (initFn) {
-    try {
-      await initFn();
-    } catch (err) {
-      console.error(`Error initializing screen ${screenName}:`, err);
-      showToast(`Error loading ${screenName}`);
+  try {
+    const loadModule = screenModuleLoaders[screenName];
+    if (loadModule && !screenModules.has(screenName)) {
+      if (!screenModulePromises.has(screenName)) {
+        screenModulePromises.set(screenName, loadModule());
+      }
+      await screenModulePromises.get(screenName);
     }
+
+    const initFn = screenModules.get(screenName);
+    if (initFn) await initFn();
+  } catch (err) {
+    console.error(`Error initializing screen ${screenName}:`, err);
+    throw err;
   }
 }
 
@@ -132,5 +122,5 @@ export async function preloadAllScreens() {
  */
 export function getScreenElement(screenName) {
   const sectionId = SCREENS[screenName];
-  return document.getElementById(sectionId);
+  return sectionId ? document.getElementById(sectionId) : null;
 }

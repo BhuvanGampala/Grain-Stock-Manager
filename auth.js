@@ -12,35 +12,53 @@ import { supabase } from "./supabase.js";
 import { showScreen, showLoading, hideLoading, showToast } from "./app.js";
 
 /**
- * Initializes auth state and sets up the login form handler.
+ * Starts listening for Supabase login/logout state changes.
  * Called once on app startup from app.js.
  */
 export async function initAuth() {
-  const loginForm = document.getElementById("login-form");
-  const logoutBtn = document.getElementById("logout-btn");
-
-  if (loginForm) {
-    loginForm.addEventListener("submit", handleLogin);
-  }
-
-  if (logoutBtn) {
-    logoutBtn.addEventListener("click", handleLogout);
-  }
-
   // Listen for auth state changes (login, logout, token refresh)
   supabase.auth.onAuthStateChange((event, session) => {
     console.log("Auth event:", event, session ? "logged in" : "logged out");
 
     if (event === "SIGNED_IN" && session) {
       // User just logged in
+      setLogoutVisibility(true);
       showToast("Welcome back!");
       showScreen("dashboard");
     } else if (event === "SIGNED_OUT") {
       // User logged out
+      setLogoutVisibility(false);
       showScreen("login");
     }
     // TOKEN_REFRESHED happens silently in background
   });
+}
+
+/**
+ * Binds auth controls that currently exist in the page. Call after a screen
+ * is injected so the dynamically loaded login form receives its submit handler.
+ */
+export function bindAuthControls(isLoggedIn = null) {
+  const loginForm = document.getElementById("login-form");
+  const logoutBtn = document.getElementById("logout-btn");
+
+  if (loginForm && loginForm.dataset.authBound !== "true") {
+    loginForm.addEventListener("submit", handleLogin);
+    loginForm.dataset.authBound = "true";
+  }
+
+  if (logoutBtn && logoutBtn.dataset.authBound !== "true") {
+    logoutBtn.addEventListener("click", handleLogout);
+    logoutBtn.dataset.authBound = "true";
+  }
+
+  if (typeof isLoggedIn === "boolean") setLogoutVisibility(isLoggedIn);
+}
+
+/** Shows or hides the header logout button based on the session state. */
+function setLogoutVisibility(isLoggedIn) {
+  const logoutBtn = document.getElementById("logout-btn");
+  if (logoutBtn) logoutBtn.style.display = isLoggedIn ? "inline-flex" : "none";
 }
 
 /**
@@ -76,11 +94,13 @@ async function handleLogin(event) {
     });
 
     if (error) {
-      // Supabase error messages are technical; show a friendly one
-      if (error.message.includes("Invalid login credentials")) {
+      if (error.code === "email_not_confirmed" || /email not confirmed/i.test(error.message)) {
+        showError("This account’s email is not confirmed yet. Confirm it in Supabase, then try again.");
+      } else if (error.message.includes("Invalid login credentials")) {
         showError("Wrong email or password. Please try again.");
       } else {
-        showError("Could not sign in. Check your internet and try again.");
+        console.error("Supabase sign-in failed:", error);
+        showError("Could not sign in. Please check the account settings and try again.");
       }
       return;
     }

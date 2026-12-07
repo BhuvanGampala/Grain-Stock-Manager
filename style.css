@@ -149,6 +149,22 @@ body {
   display: none !important;
 }
 
+/* Screen title, filter, and primary action row. */
+.screen-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-sm);
+  margin-bottom: var(--space-md);
+}
+
+.screen-header-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 600;
+}
+
 /* Bottom navigation */
 .app-nav {
   position: fixed;

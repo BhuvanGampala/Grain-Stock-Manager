@@ -4,8 +4,6 @@
  * Exported as a named object with functions for each table.
  */
 
-import { createClient } from '@supabase/supabase-js';
-
 // Initialize Supabase client - will be set by app.js after config.js is loaded
 let supabase;
 

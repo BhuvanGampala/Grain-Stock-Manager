@@ -1,6 +1,7 @@
-<div class="screen" id="sales-screen">
+<div class="screen">
   <div class="screen-header">
     <h2 id="sales-title" class="screen-header-title">Sales</h2>
+    <button type="button" class="btn btn-primary" id="btn-add-sale">Record Sale</button>
     <select id="sales-crop-filter" class="filter-select" aria-label="Filter sales by crop">
       <option value="">All Crops</option>
     </select>
@@ -19,8 +20,6 @@
     </div>
     <form id="form-sale" novalidate>
       <input type="hidden" id="sale-id" name="id">
-      <input type="hidden" id="sale-lot-id" name="lot_id">
-
       <div class="form-group">
         <label for="sale-lot" class="form-label">Select Lot <span class="text-danger" aria-hidden="true">*</span></label>
         <select id="sale-lot" name="lot_id" class="form-select" required aria-required="true">
@@ -60,8 +59,8 @@
 
       <div class="form-group">
         <label for="sale-receipt" class="form-label">Receipt Photo (Optional)</label>
-        <input type="file" id="sale-receipt" name="receipt_image" accept="image/*" class="form-input" style="padding: var(--space-sm);">
-        <p class="form-text text-muted" style="margin-top: var(--space-xs);">Max 5MB. Will be resized to ~1600px and compressed.</p>
+        <input type="file" id="sale-receipt" name="receipt_image" accept="image/*" class="form-input" style="padding: var(--space-sm);" disabled>
+        <p class="form-text text-muted" style="margin-top: var(--space-xs);">Receipt upload will be added in a later build stage.</p>
         <div id="sale-receipt-preview" class="photo-preview hidden">
           <img id="sale-receipt-img" src="" alt="Receipt preview">
           <button type="button" class="btn btn-ghost btn-sm" id="btn-clear-receipt" aria-label="Remove receipt photo">

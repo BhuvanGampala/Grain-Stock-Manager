@@ -10,5 +10,5 @@
  * NEVER put the service_role key or database password here.
  */
 
-export const SUPABASE_URL = "";        // e.g., "https://abcdefghijklmnop.supabase.co"
-export const SUPABASE_ANON_KEY = "";   // e.g., "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."
+export const SUPABASE_URL = "https://dbsufwwuhjwhbmflcdkb.supabase.co";        // e.g., "https://abcdefghijklmnop.supabase.co"
+export const SUPABASE_ANON_KEY = "sb_publishable_cuc-8ms3A4rXDYGHAjGWtg_-FuYhHG0";   // e.g., "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..."

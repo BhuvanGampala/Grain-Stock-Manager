@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS public.lots (
     kg_per_bag          integer NOT NULL CHECK (kg_per_bag > 0),
     rate_per_quintal    numeric(12,2) NOT NULL CHECK (rate_per_quintal > 0),
     qty_quintals        numeric(12,3) GENERATED ALWAYS AS ((num_bags * kg_per_bag)::numeric / 100) STORED,
-    cost_total          numeric(14,2) GENERATED ALWAYS AS (qty_quintals * rate_per_quintal) STORED,
+    cost_total          numeric(14,2) GENERATED ALWAYS AS (((num_bags * kg_per_bag)::numeric / 100) * rate_per_quintal) STORED,
     notes               text,
     created_at          timestamptz NOT NULL DEFAULT now(),
     created_by          text NOT NULL,

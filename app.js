@@ -114,8 +114,9 @@ function setupNavigation() {
  * @param {string} activeScreen - The currently shown screen name
  */
 function updateActiveNav(activeScreen) {
+  const navScreen = ({ expenses: "payments", crops: "more", history: "more" })[activeScreen] || activeScreen;
   document.querySelectorAll(".nav-btn[data-screen]").forEach(btn => {
-    if (btn.dataset.screen === activeScreen) {
+    if (btn.dataset.screen === navScreen) {
       btn.classList.add("active");
       btn.setAttribute("aria-current", "page");
     } else {

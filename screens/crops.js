@@ -1,7 +1,7 @@
 /** Crop list and create/rename form behavior. */
 
 import { crops, lots } from "../db.js";
-import { showLoading, hideLoading, showToast } from "../app.js";
+import { showLoading, hideLoading, showToast, showScreen } from "../app.js";
 import { getScreenElement, registerScreenModule } from "../screens.js";
 import { escapeHtml, requireUserEmail } from "./screen-utils.js";
 
@@ -18,6 +18,7 @@ async function initCropsScreen() {
     document.getElementById("btn-cancel-crop-form")?.addEventListener("click", hideCropForm);
     document.getElementById("form-crop")?.addEventListener("submit", handleCropSubmit);
     document.getElementById("crops-list")?.addEventListener("click", handleListClick);
+    document.querySelector("#crops-screen [data-open-screen='more']")?.addEventListener("click", () => showScreen("more"));
   }
   await loadCrops();
 }

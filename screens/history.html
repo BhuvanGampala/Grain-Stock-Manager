@@ -1,34 +1,5 @@
-<div class="screen">
-  <div class="screen-header">
-    <h2 id="history-title" class="screen-header-title">History</h2>
-    <select id="history-crop-filter" class="filter-select" aria-label="Filter history by crop">
-      <option value="">All Crops</option>
-    </select>
-  </div>
-
-  <div class="table-responsive">
-    <table id="history-table">
-      <thead>
-        <tr>
-          <th>Date</th>
-          <th>Table</th>
-          <th>Record ID</th>
-          <th>Operation</th>
-          <th>Changed By</th>
-        </tr>
-      </thead>
-      <tbody>
-        <!-- Populated by JavaScript -->
-      </tbody>
-    </table>
-  </div>
-
-  <!-- Empty State -->
-  <div id="history-empty" class="empty-state hidden">
-    <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
-      <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
-    </svg>
-    <h3 class="empty-state-title">No History Yet</h3>
-    <p class="empty-state-text">Records appear here when purchases, sales, expenses, or payments are made</p>
-  </div>
+<div class="screen history-screen">
+  <header class="screen-intro"><p class="eyebrow">GRAIN STOCK MANAGER</p><h2 id="history-title">History</h2><p class="screen-subtitle">A record of every change and delete</p></header>
+  <div id="history-list" class="history-list" aria-live="polite"></div>
+  <div id="history-empty" class="empty-state hidden"><h3>No History Yet</h3><p>Records appear here when purchases, sales, expenses, or payments are made.</p></div>
 </div>

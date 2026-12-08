@@ -1,10 +1,11 @@
 <div class="screen">
-  <div class="screen-header">
-    <h2 id="payments-title" class="screen-header-title">Payments</h2>
-    <select id="payments-crop-filter" class="filter-select" aria-label="Filter payments by crop">
-      <option value="">All Crops</option>
-    </select>
-  </div>
+  <header class="screen-intro"><p class="eyebrow">GRAIN STOCK MANAGER</p><h2 id="payments-title">Money</h2><p class="screen-subtitle">Know what is still to be settled</p></header>
+  <div class="segment-row"><button type="button" class="segment-button active" data-money-view="payments">Payments</button><button type="button" class="segment-button" data-money-view="expenses">Expenses</button></div>
+  <div class="segment-row segment-row-secondary"><button type="button" class="segment-button active" data-direction="received">From buyers</button><button type="button" class="segment-button" data-direction="paid">To farmers</button></div>
+  <section class="money-total"><span id="money-total-label">Pending from buyers</span><strong id="money-total">₹0</strong></section>
+  <button type="button" class="outline-action pending-toggle" id="pending-only-toggle" aria-pressed="false">□ Show only pending</button>
+  <button type="button" class="btn btn-primary btn-block" id="btn-add-payment">+ Record payment</button>
+  <select id="payments-crop-filter" class="filter-select" aria-label="Filter payments by crop"><option value="">All Crops</option></select>
 
   <!-- Add/Edit Payment Form (hidden by default) -->
   <div id="payment-form" class="card hidden" aria-labelledby="payment-form-title">
@@ -29,8 +30,8 @@
       </div>
 
       <div class="form-group">
-        <label for="payment-link" class="form-label">Linked Record ID <span class="text-danger" aria-hidden="true">*</span></label>
-        <input type="text" id="payment-link" name="link_id" class="form-input" required aria-required="true" placeholder="Sale ID or Lot ID">
+        <label for="payment-link" class="form-label">Sale or purchase lot <span class="text-danger" aria-hidden="true">*</span></label>
+        <select id="payment-link" name="link_id" class="form-select" required aria-required="true"><option value="">Choose a record</option></select>
       </div>
 
       <div class="form-group">
@@ -72,6 +73,7 @@
   <div id="payments-list" role="region" aria-label="List of payments">
     <!-- Populated by JavaScript -->
   </div>
+  <div class="hidden" id="money-expenses-view"><section class="money-total"><span>Other expenses</span><strong id="money-expenses-total">₹0</strong><p>Godown rent is recorded with each sale.</p></section><button type="button" class="btn btn-primary btn-block" id="open-expenses-btn">+ Add expense</button><div id="money-expenses-list"></div></div>
 
   <!-- Empty State -->
   <div id="payments-empty" class="empty-state hidden">

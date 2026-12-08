@@ -162,6 +162,8 @@ function renderExpenses() {
     const lot = lotRows.find(row => row.id === expense.lot_id);
     return lot?.crop_id === cropFilterId;
   });
+  const total = document.getElementById("expenses-total");
+  if (total) total.textContent = formatINR(visible.reduce((sum, expense) => sum + (Number(expense.amount) || 0), 0));
   empty.classList.toggle("hidden", visible.length > 0);
   list.innerHTML = visible.map(expense => {
     const lot = lotRows.find(row => row.id === expense.lot_id);

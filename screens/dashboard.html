@@ -1,66 +1,29 @@
-<div class="screen">
-  <div class="screen-header">
-    <h2 id="dashboard-title" class="screen-header-title">Dashboard</h2>
-    <select id="dashboard-crop-filter" class="filter-select" aria-label="Filter by crop">
-      <option value="">All Crops</option>
-    </select>
-  </div>
-
-  <!-- Stats Grid -->
-  <div class="stats-grid" role="region" aria-label="Summary statistics">
-    <div class="stat-card">
-      <p class="stat-label">Current Stock (Quintals)</p>
-      <p id="stat-stock" class="stat-value">0</p>
-    </div>
-    <div class="stat-card">
-      <p class="stat-label">Money Invested</p>
-      <p id="stat-invested" class="stat-value">₹0</p>
-    </div>
-    <div class="stat-card">
-      <p class="stat-label">Profit So Far</p>
-      <p id="stat-profit" class="stat-value">₹0</p>
-    </div>
-    <div class="stat-card">
-      <p class="stat-label">Net Profit</p>
-      <p id="stat-net-profit" class="stat-value">₹0</p>
-    </div>
-  </div>
-
-  <!-- Pending Money -->
-  <div class="stats-grid" role="region" aria-label="Pending money">
-    <div class="stat-card">
-      <p class="stat-label">Pending from Buyers</p>
-      <p id="stat-pending-buyers" class="stat-value text-danger">₹0</p>
-    </div>
-    <div class="stat-card">
-      <p class="stat-label">Owed to Farmers</p>
-      <p id="stat-owed-farmers" class="stat-value text-warning">₹0</p>
-    </div>
-  </div>
-
-  <!-- Chart -->
-  <div class="chart-container" role="img" aria-label="Purchases, sales, and profit over time chart">
-    <canvas id="dashboard-chart" aria-hidden="true"></canvas>
-  </div>
-
-  <!-- Per-Crop Breakdown -->
-  <div class="card">
-    <div class="card-header">
-      <h3 class="card-title">Per-Crop Breakdown</h3>
-    </div>
-    <div class="table-container">
-      <table id="crop-breakdown-table">
-        <thead>
-          <tr>
-            <th>Crop</th>
-            <th class="text-right">Stock (Qtl)</th>
-            <th class="text-right">Invested</th>
-            <th class="text-right">Sold (Qtl)</th>
-            <th class="text-right">Profit</th>
-          </tr>
-        </thead>
-        <tbody></tbody>
-      </table>
-    </div>
+<div class="screen dashboard-screen">
+  <header class="screen-intro">
+    <p class="eyebrow">GRAIN STOCK MANAGER</p>
+    <h2 id="dashboard-title">Our stock, at a glance</h2>
+    <p class="screen-subtitle">A clear picture of the family business</p>
+  </header>
+  <div id="dashboard-crop-filters" class="chip-row" role="group" aria-label="Filter dashboard by crop"></div>
+  <section class="dashboard-summary" aria-label="Summary statistics">
+    <article class="metric-card metric-card-primary"><span>Stock in godown</span><strong id="stat-stock">0 quintals</strong><small>Across all crops</small></article>
+    <article class="metric-card"><span>Money invested</span><strong id="stat-invested">₹0</strong></article>
+    <article class="metric-card"><span>Profit so far</span><strong class="positive" id="stat-profit">₹0</strong></article>
+    <article class="metric-card"><span>Other expenses</span><strong id="stat-expenses">₹0</strong></article>
+    <article class="metric-card"><span>Net profit</span><strong class="positive" id="stat-net-profit">₹0</strong></article>
+    <article class="metric-card metric-card-alert"><span>Pending from buyers</span><strong id="stat-pending-buyers">₹0</strong></article>
+    <article class="metric-card metric-card-alert"><span>Owed to farmers</span><strong id="stat-owed-farmers">₹0</strong></article>
+  </section>
+  <div class="dashboard-lower">
+    <section class="surface-panel chart-panel" aria-labelledby="chart-title">
+      <h3 id="chart-title">Trading over time</h3>
+      <p class="panel-hint">Last 6 months · ₹ in lakhs</p>
+      <div id="dashboard-chart" class="trade-chart" role="img" aria-label="Monthly purchases and sales"></div>
+      <div class="chart-legend"><span><i class="legend-purchase"></i>Purchases</span><span><i class="legend-sales"></i>Sales</span><span><i class="legend-profit"></i>Profit</span></div>
+    </section>
+    <section class="surface-panel crop-breakdown" aria-labelledby="breakdown-title">
+      <h3 id="breakdown-title">Crop by crop</h3>
+      <div id="crop-breakdown-list"></div>
+    </section>
   </div>
 </div>

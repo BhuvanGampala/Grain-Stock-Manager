@@ -99,6 +99,24 @@ function populateCropDropdowns() {
       select.value = currentValue;
     }
   });
+
+  const chips = document.getElementById("lots-filter-chips");
+  if (chips) {
+    const selectedId = document.getElementById("lots-crop-filter")?.value || "";
+    chips.innerHTML = [{ id: "", name: "All" }, ...allCrops.map(crop => ({ id: crop.id, name: crop.name }))]
+      .map(crop => `<button type="button" class="filter-chip ${selectedId === crop.id ? "selected" : ""}" data-crop-filter="${escapeHtml(crop.id)}" aria-pressed="${selectedId === crop.id}">${escapeHtml(crop.name)}</button>`).join("");
+    if (!chips.dataset.bound) {
+      chips.dataset.bound = "true";
+      chips.addEventListener("click", event => {
+        const button = event.target.closest("[data-crop-filter]");
+        if (!button) return;
+        const select = document.getElementById("lots-crop-filter");
+        select.value = button.dataset.cropFilter;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        chips.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("selected", chip === button));
+      });
+    }
+  }
 }
 
 /**
@@ -152,6 +170,23 @@ function setupEventListeners() {
       input.addEventListener("input", updateCalculatedFields);
     }
   });
+
+  const chips = document.getElementById("lots-filter-chips");
+  const filter = document.getElementById("lots-crop-filter");
+  if (chips && filter) {
+    chips.innerHTML = [{ id: "", name: "All" }, ...allCrops.map(crop => ({ id: crop.id, name: crop.name }))]
+      .map(crop => `<button type="button" class="filter-chip ${filter.value === crop.id ? "selected" : ""}" data-crop-filter="${escapeHtml(crop.id)}" aria-pressed="${filter.value === crop.id}">${escapeHtml(crop.name)}</button>`).join("");
+    if (!chips.dataset.bound) {
+      chips.dataset.bound = "true";
+      chips.addEventListener("click", event => {
+        const button = event.target.closest("[data-crop-filter]");
+        if (!button) return;
+        filter.value = button.dataset.cropFilter;
+        filter.dispatchEvent(new Event("change", { bubbles: true }));
+        chips.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("selected", chip === button));
+      });
+    }
+  }
 }
 
 /**

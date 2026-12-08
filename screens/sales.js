@@ -1,6 +1,7 @@
 /** Sale list, lot selection, stock validation, and add/edit form behavior. */
 
 import { crops, expenses, lots, sales } from "../db.js";
+import { supabase } from "../supabase.js";
 import {
   costPerQuintal, formatDate, formatDateInput, formatINR,
   remainingStock, todayInputFormat, validateSale
@@ -15,6 +16,8 @@ let cropRows = [];
 let expenseRows = [];
 let cropFilterId = "";
 let editingSaleId = "";
+let currentReceiptPath = "";
+let receiptPreviewUrl = "";
 
 async function initSalesScreen() {
   const section = getScreenElement("sales");
@@ -34,6 +37,10 @@ async function initSalesScreen() {
       document.getElementById(id)?.addEventListener("input", updateSalePreview);
     });
     document.getElementById("sale-lot")?.addEventListener("change", updateSelectedLot);
+    document.getElementById("sale-receipt")?.addEventListener("change", showReceiptPreview);
+    document.getElementById("btn-clear-receipt")?.addEventListener("click", clearReceiptPreview);
+    document.querySelector(".image-modal-close")?.addEventListener("click", closeReceiptViewer);
+    document.getElementById("image-modal")?.addEventListener("click", event => { if (event.target.id === "image-modal") closeReceiptViewer(); });
   }
   await loadSalesData();
 }
@@ -61,6 +68,21 @@ function populateCropFilter() {
   select.innerHTML = '<option value="">All Crops</option>';
   cropRows.forEach(crop => select.add(new Option(crop.name, crop.id)));
   select.value = cropFilterId;
+  const chips = document.getElementById("sales-filter-chips");
+  if (chips) {
+    chips.innerHTML = [{ id: "", name: "All" }, ...cropRows.map(crop => ({ id: crop.id, name: crop.name }))]
+      .map(crop => `<button type="button" class="filter-chip ${cropFilterId === crop.id ? "selected" : ""}" data-crop-filter="${escapeHtml(crop.id)}" aria-pressed="${cropFilterId === crop.id}">${escapeHtml(crop.name)}</button>`).join("");
+    if (!chips.dataset.bound) {
+      chips.dataset.bound = "true";
+      chips.addEventListener("click", event => {
+        const button = event.target.closest("[data-crop-filter]");
+        if (!button) return;
+        select.value = button.dataset.cropFilter;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        chips.querySelectorAll(".filter-chip").forEach(chip => chip.classList.toggle("selected", chip === button));
+      });
+    }
+  }
 }
 
 function populateBuyerSuggestions() {
@@ -96,6 +118,8 @@ function showSaleForm(sale = null) {
   if (!form || !panel) return;
   form.reset();
   editingSaleId = sale?.id || "";
+  currentReceiptPath = sale?.receipt_image_path || "";
+  clearReceiptPreview();
   document.getElementById("sale-id").value = editingSaleId;
   document.getElementById("sale-buyer").value = sale?.buyer_name || "";
   document.getElementById("sale-date").value = sale ? formatDateInput(sale.sale_date) : todayInputFormat();
@@ -115,6 +139,43 @@ function hideSaleForm() {
   document.getElementById("sale-form")?.classList.add("hidden");
   document.getElementById("form-sale")?.reset();
   editingSaleId = "";
+  currentReceiptPath = "";
+  clearReceiptPreview();
+}
+
+function showReceiptPreview(event) {
+  const file = event.target.files?.[0];
+  if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl);
+  receiptPreviewUrl = "";
+  document.getElementById("sale-receipt-preview")?.classList.add("hidden");
+  if (!file) return;
+  if (file.type !== "image/jpeg") { event.target.value = ""; return showToast("Choose a JPEG image for the receipt"); }
+  if (file.size > 5 * 1024 * 1024) { event.target.value = ""; return showToast("Receipt photos must be smaller than 5 MB"); }
+  receiptPreviewUrl = URL.createObjectURL(file);
+  document.getElementById("sale-receipt-img").src = receiptPreviewUrl;
+  document.getElementById("sale-receipt-preview")?.classList.remove("hidden");
+}
+
+function clearReceiptPreview() {
+  if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl);
+  receiptPreviewUrl = "";
+  const input = document.getElementById("sale-receipt");
+  if (input) input.value = "";
+  document.getElementById("sale-receipt-img")?.removeAttribute("src");
+  document.getElementById("sale-receipt-preview")?.classList.add("hidden");
+}
+
+async function openReceiptViewer(path) {
+  const { data, error } = await supabase.storage.from("receipts").createSignedUrl(path, 600);
+  if (error || !data?.signedUrl) return showToast("Could not open this receipt photo");
+  document.getElementById("image-modal-img").src = data.signedUrl;
+  document.getElementById("image-modal")?.classList.add("show");
+}
+
+function closeReceiptViewer() {
+  document.getElementById("image-modal")?.classList.remove("show");
+  const image = document.getElementById("image-modal-img");
+  if (image) image.src = "";
 }
 
 function selectedLot() {
@@ -178,14 +239,27 @@ async function handleSaleSubmit(event) {
     rate_per_quintal: rate,
     godown_rent_paid: rent,
     notes: String(form.get("notes") || "").trim(),
+    receipt_image_path: currentReceiptPath || null,
     updated_by: email,
     ...(editingSaleId ? {} : { created_by: email })
   };
 
   showLoading(editingSaleId ? "Updating sale..." : "Saving sale...");
+  let uploadedPath = "";
   try {
+    const receiptFile = document.getElementById("sale-receipt")?.files?.[0];
+    if (receiptFile) {
+      const { data: authData } = await supabase.auth.getUser();
+      if (!authData.user) throw new Error("Your sign-in has expired. Please sign in again.");
+      const safeName = receiptFile.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+      uploadedPath = `${authData.user.id}/${Date.now()}-${safeName}`;
+      const { error } = await supabase.storage.from("receipts").upload(uploadedPath, receiptFile, { contentType: receiptFile.type, upsert: false });
+      if (error) throw error;
+      saleData.receipt_image_path = uploadedPath;
+    }
     if (editingSaleId) {
       await sales.updateSale(editingSaleId, saleData);
+      if (uploadedPath && currentReceiptPath) await supabase.storage.from("receipts").remove([currentReceiptPath]);
       showToast("Sale updated");
     } else {
       await sales.createSale(saleData);
@@ -194,6 +268,7 @@ async function handleSaleSubmit(event) {
     hideSaleForm();
     await loadSalesData();
   } catch (err) {
+    if (uploadedPath) await supabase.storage.from("receipts").remove([uploadedPath]);
     console.error("Failed to save sale:", err);
     showToast("Could not save sale. Please try again.");
   } finally {
@@ -202,6 +277,8 @@ async function handleSaleSubmit(event) {
 }
 
 function handleListClick(event) {
+  const receiptButton = event.target.closest("[data-receipt-path]");
+  if (receiptButton) { openReceiptViewer(receiptButton.dataset.receiptPath); return; }
   const button = event.target.closest("button[data-sale-id]");
   if (!button) return;
   const sale = saleRows.find(row => row.id === button.dataset.saleId);
@@ -214,6 +291,7 @@ async function deleteSale(sale) {
   showLoading("Deleting sale...");
   try {
     await sales.deleteSale(sale.id);
+    if (sale.receipt_image_path) await supabase.storage.from("receipts").remove([sale.receipt_image_path]);
     showToast("Sale deleted");
     await loadSalesData();
   } catch (err) {
@@ -246,6 +324,7 @@ function renderSales() {
         </div>
         <p class="text-sm">${Number(sale.quantity_quintals).toFixed(3)} Qtl × ${formatINR(sale.rate_per_quintal)}/Qtl · Rent ${formatINR(sale.godown_rent_paid)}</p>
         ${sale.notes ? `<p class="text-sm text-muted">${escapeHtml(sale.notes)}</p>` : ""}
+        ${sale.receipt_image_path ? `<button type="button" class="outline-action receipt-link" data-receipt-path="${escapeHtml(sale.receipt_image_path)}">View bill photo</button>` : ""}
         <div class="flex gap-sm mt-sm">
           <button class="btn btn-secondary btn-sm" data-action="edit" data-sale-id="${escapeHtml(sale.id)}">Edit</button>
           <button class="btn btn-danger btn-sm" data-action="delete" data-sale-id="${escapeHtml(sale.id)}">Delete</button>

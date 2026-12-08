@@ -4,14 +4,13 @@
 A mobile-first web app for tracking grain purchases, sales, expenses, and profits. Built with vanilla JavaScript, Supabase backend, and GitHub Pages hosting.
 
 ## Features
-- Supabase email/password login and session handling (local changes; not yet deployed)
+- Supabase email/password login and persistent session handling
 - Database schema with RLS policies and audit triggers
 - Calculation helpers for stock, cost, profit, and pending payments
-- Markup for dashboard, lots, sales, expenses, crops, payments, and history
-
-Screen workflows, the dashboard chart, CSV export, receipt uploads, and service
-worker registration are still in progress. The manifest and service-worker file
-exist, but the app does not register the service worker yet.
+- Responsive dashboard with crop filters and a six-month trading chart
+- Purchase, sale, expense, crop, and buyer/farmer payment workflows
+- Change history, private receipt photo uploads, and CSV ledger export
+- Installable app manifest; service worker registration is still pending
 
 ## Folder Structure
 ```
@@ -31,6 +30,7 @@ Grain Stock Manager/
 |-- screens/
 |   |-- login.html
 |   |-- dashboard.html
+|   |-- dashboard.js
 |   |-- lots.html
 |   |-- lots.js
 |   |-- sales.html
@@ -40,7 +40,11 @@ Grain Stock Manager/
 |   |-- crops.html
 |   |-- crops.js
 |   |-- payments.html
+|   |-- payments.js
 |   |-- history.html
+|   |-- history.js
+|   |-- more.html
+|   |-- more.js
 |   `-- screen-utils.js
 |-- supabase/setup.sql
 |-- docs/CODE-WALKTHROUGH.md
@@ -48,12 +52,10 @@ Grain Stock Manager/
 ```
 ## Current Status
 
-The current local checkout contains work that has not been pushed to GitHub. The
-login form is bound after its screen markup loads, and authentication errors now
-distinguish an unconfirmed email from invalid credentials. A real sign-in attempt
-is still needed to verify the account itself. Local modules now cover crops,
-lots, sales, and expenses. Dashboard, payments, history, receipt upload, CSV
-export, and service-worker registration are still pending.
+The current local checkout contains work that has not been pushed to GitHub.
+Screen layouts and interactions follow the linked Figma design. Authentication
+and the database-backed flows have not been verified against the live Supabase
+project in this pass. Service worker registration remains pending.
 
 ## Stage 2: Supabase Setup Checklist
 
@@ -64,6 +66,13 @@ export, and service-worker registration are still pending.
 
 ## Local Screen Work
 
-The crop, purchase, sale, and expense modules are present in the local checkout.
-They have not yet been verified in a browser against the live Supabase project.
-Changes remain local until they are committed and pushed.
+Run a static server from this folder to preview the app. Changes remain local
+until they are committed and pushed.
+
+## Unit Tests
+
+Run the calculation tests with Node.js:
+
+```sh
+node --test tests/calculations.test.mjs
+```

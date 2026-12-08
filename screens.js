@@ -19,7 +19,11 @@ const screenModuleLoaders = {
   lots: () => import("./screens/lots.js"),
   sales: () => import("./screens/sales.js"),
   expenses: () => import("./screens/expenses.js"),
-  crops: () => import("./screens/crops.js")
+  crops: () => import("./screens/crops.js"),
+  payments: () => import("./screens/payments.js"),
+  history: () => import("./screens/history.js"),
+  dashboard: () => import("./screens/dashboard.js"),
+  more: () => import("./screens/more.js")
 };
 const screenModulePromises = new Map();
 

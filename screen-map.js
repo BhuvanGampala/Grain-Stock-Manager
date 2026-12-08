@@ -9,5 +9,6 @@ export const SCREENS = {
   expenses: "expenses-screen",
   crops: "crops-screen",
   payments: "payments-screen",
-  history: "history-screen"
+  history: "history-screen",
+  more: "more-screen"
 };

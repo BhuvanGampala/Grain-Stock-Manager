@@ -257,6 +257,18 @@ export const payments = {
   }
 };
 
+// Read-only audit trail written by database triggers.
+export const history = {
+  async getAllHistory() {
+    const { data, error } = await supabase
+      .from('history')
+      .select('*')
+      .order('changed_at', { ascending: false });
+    if (error) throw error;
+    return data;
+  }
+};
+
 // Helper functions for common operations
 export const helpers = {
   /**

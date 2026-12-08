@@ -1,11 +1,7 @@
 <div class="screen">
-  <div class="screen-header">
-    <h2 id="lots-title" class="screen-header-title">Lots (Purchases)</h2>
-    <button type="button" class="btn btn-primary" id="btn-add-lot">Add Purchase</button>
-    <select id="lots-crop-filter" class="filter-select" aria-label="Filter lots by crop">
-      <option value="">All Crops</option>
-    </select>
-  </div>
+  <header class="screen-intro"><p class="eyebrow">GRAIN STOCK MANAGER</p><h2 id="lots-title">Purchases</h2><p class="screen-subtitle">Every lot, from buying to selling</p></header>
+  <div class="chip-row crop-filter-row" id="lots-filter-chips" role="group" aria-label="Filter purchases by crop"></div>
+  <div class="screen-actions"><button type="button" class="btn btn-primary btn-block" id="btn-add-lot">+ Add purchase</button><select id="lots-crop-filter" class="filter-select" aria-label="Filter lots by crop"><option value="">All Crops</option></select></div>
 
   <!-- Add/Edit Lot Form (hidden by default) -->
   <div id="lot-form" class="card hidden" aria-labelledby="lot-form-title">

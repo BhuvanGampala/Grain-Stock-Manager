@@ -1,11 +1,7 @@
 <div class="screen">
-  <div class="screen-header">
-    <h2 id="expenses-title" class="screen-header-title">Expenses</h2>
-    <button type="button" class="btn btn-primary" id="btn-add-expense">Add Expense</button>
-    <select id="expenses-crop-filter" class="filter-select" aria-label="Filter expenses by crop">
-      <option value="">All Crops</option>
-    </select>
-  </div>
+  <header class="screen-intro"><p class="eyebrow">GRAIN STOCK MANAGER</p><h2 id="expenses-title">Expenses</h2><p class="screen-subtitle">Costs outside your grain purchase price</p></header>
+  <section class="money-total"><span>Other expenses</span><strong id="expenses-total">₹0</strong><p>Godown rent is recorded with each sale.</p></section>
+  <div class="screen-actions"><button type="button" class="btn btn-primary btn-block" id="btn-add-expense">+ Add expense</button><select id="expenses-crop-filter" class="filter-select" aria-label="Filter expenses by crop"><option value="">All Crops</option></select></div>
 
   <!-- Add/Edit Expense Form (hidden by default) -->
   <div id="expense-form" class="card hidden" aria-labelledby="expense-form-title">

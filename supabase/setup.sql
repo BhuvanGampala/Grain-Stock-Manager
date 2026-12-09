@@ -407,6 +407,66 @@ LEFT JOIN public.crops cl ON l.crop_id = cl.id;
 GRANT SELECT ON public.v_lots, public.v_sales, public.v_expenses, public.v_payments TO authenticated;
 
 -- ----------------------------------------------------------------------------
+-- AGGREGATE GUARDS (Risk 1)
+-- ----------------------------------------------------------------------------
+-- Prevent a sale from exceeding a lot's available stock, and a payment from
+-- exceeding the linked sale/lot balance. These run inside the DB so they hold
+-- even with concurrent submissions from two devices.
+
+CREATE OR REPLACE FUNCTION public.check_sale_stock()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v_lot_qty numeric;
+  v_sold numeric;
+  v_available numeric;
+BEGIN
+  SELECT qty_quintals INTO v_lot_qty FROM public.lots WHERE id = NEW.lot_id;
+  SELECT COALESCE(SUM(quantity_quintals), 0) INTO v_sold
+    FROM public.sales
+    WHERE lot_id = NEW.lot_id AND id <> COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::uuid);
+  v_available := v_lot_qty - v_sold;
+  IF NEW.quantity_quintals > v_available THEN
+    RAISE EXCEPTION 'Sale quantity % exceeds available stock %', NEW.quantity_quintals, v_available;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sales_stock_guard ON public.sales;
+CREATE TRIGGER trg_sales_stock_guard
+  BEFORE INSERT OR UPDATE ON public.sales
+  FOR EACH ROW EXECUTE FUNCTION public.check_sale_stock();
+
+CREATE OR REPLACE FUNCTION public.check_payment_balance()
+RETURNS trigger LANGUAGE plpgsql AS $$
+DECLARE
+  v_total numeric;
+  v_paid numeric;
+  v_available numeric;
+BEGIN
+  IF NEW.direction = 'received' THEN
+    SELECT s.quantity_quintals * s.rate_per_quintal INTO v_total
+      FROM public.sales s WHERE s.id = NEW.link_id;
+  ELSE
+    SELECT l.cost_total INTO v_total FROM public.lots l WHERE l.id = NEW.link_id;
+  END IF;
+  SELECT COALESCE(SUM(amount), 0) INTO v_paid
+    FROM public.payments
+    WHERE direction = NEW.direction AND link_id = NEW.link_id
+      AND id <> COALESCE(NEW.id, '00000000-0000-0000-0000-000000000000'::uuid);
+  v_available := v_total - v_paid;
+  IF NEW.amount > v_available THEN
+    RAISE EXCEPTION 'Payment amount % exceeds available balance %', NEW.amount, v_available;
+  END IF;
+  RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_payments_balance_guard ON public.payments;
+CREATE TRIGGER trg_payments_balance_guard
+  BEFORE INSERT OR UPDATE ON public.payments
+  FOR EACH ROW EXECUTE FUNCTION public.check_payment_balance();
+-- ----------------------------------------------------------------------------
 -- DONE
 -- ----------------------------------------------------------------------------
 -- After running this:

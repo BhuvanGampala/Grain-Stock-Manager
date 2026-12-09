@@ -246,6 +246,8 @@ function closePaymentForm() {
 /** Validate a partial payment against the latest displayed balance and save it. */
 async function savePayment(event) {
   event.preventDefault();
+  const saveButton = document.getElementById("btn-save-payment");
+  if (saveButton) saveButton.disabled = true;
   const form = new FormData(event.currentTarget);
   const paymentIdToEdit = editingPaymentId;
   const isEditing = Boolean(paymentIdToEdit);
@@ -264,6 +266,7 @@ async function savePayment(event) {
 
   if (!["received", "paid"].includes(paymentDirection) || !record || !Number.isFinite(amount) || amount <= 0 || Math.abs(amount * 100 - cents) > 0.000001
     || cents / 100 > available || !paymentDate || !["cash", "bank"].includes(mode) || !partyName) {
+    if (saveButton) saveButton.disabled = false;
     return showToast("Enter a valid payment that does not exceed the remaining balance");
   }
 
@@ -271,6 +274,7 @@ async function savePayment(event) {
   try {
     email = await requireUserEmail();
   } catch (error) {
+    if (saveButton) saveButton.disabled = false;
     return showToast(error.message);
   }
 
@@ -285,9 +289,6 @@ async function savePayment(event) {
     updated_by: email,
     ...(isEditing ? {} : { created_by: email })
   };
-  const saveButton = document.getElementById("btn-save-payment");
-  const wasDisabled = saveButton.disabled;
-  saveButton.disabled = true;
   showLoading(isEditing ? "Updating payment..." : "Saving payment...");
   try {
     if (isEditing) await payments.updatePayment(paymentIdToEdit, payload);
@@ -299,8 +300,8 @@ async function savePayment(event) {
     console.error("Failed to save payment:", error);
     showToast("Could not save payment. Please try again.");
   } finally {
-    saveButton.disabled = wasDisabled;
     hideLoading();
+    if (saveButton) saveButton.disabled = false;
   }
 }
 

@@ -8,7 +8,26 @@ import { remainingStock as calculateRemainingStock, totalProfit as calculateTota
 
 // Initialize Supabase client - will be set by app.js after config.js is loaded
 let supabase;
-
+const PAGE_SIZE = 1000;
+// Supabase caps single responses (default 1000 rows). Fetch all rows in pages so
+// lists, dashboard math, and balances never silently omit records as the ledger grows.
+async function fetchAllRows(table, orderColumn, ascending = false) {
+  const rows = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .order(orderColumn, { ascending })
+      .range(from, from + PAGE_SIZE - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    rows.push(...data);
+    if (data.length < PAGE_SIZE) break;
+    from += PAGE_SIZE;
+  }
+  return rows;
+}
 // Set Supabase client (called once from app.js)
 export const setSupabase = (client) => {
   supabase = client;
@@ -26,12 +45,7 @@ export const crops = {
   },
 
   async getAllCrops() {
-    const { data, error } = await supabase
-      .from('crops')
-      .select('*')
-      .order('name');
-    if (error) throw error;
-    return data;
+    return fetchAllRows('crops', 'name', true);
   },
 
   async getCropById(id) {
@@ -75,12 +89,7 @@ export const lots = {
   },
 
   async getAllLots() {
-    const { data, error } = await supabase
-      .from('lots')
-      .select('*')
-      .order('purchase_date', { ascending: false });
-    if (error) throw error;
-    return data;
+    return fetchAllRows('lots', 'purchase_date', false);
   },
 
   async getLotById(id) {
@@ -124,12 +133,7 @@ export const sales = {
   },
 
   async getAllSales() {
-    const { data, error } = await supabase
-      .from('sales')
-      .select('*')
-      .order('sale_date', { ascending: false });
-    if (error) throw error;
-    return data;
+    return fetchAllRows('sales', 'sale_date', false);
   },
 
   async getSaleById(id) {
@@ -173,12 +177,7 @@ export const expenses = {
   },
 
   async getAllExpenses() {
-    const { data, error } = await supabase
-      .from('expenses')
-      .select('*')
-      .order('expense_date', { ascending: false });
-    if (error) throw error;
-    return data;
+    return fetchAllRows('expenses', 'expense_date', false);
   },
 
   async getExpenseById(id) {
@@ -222,12 +221,7 @@ export const payments = {
   },
 
   async getAllPayments() {
-    const { data, error } = await supabase
-      .from('payments')
-      .select('*')
-      .order('payment_date', { ascending: false });
-    if (error) throw error;
-    return data;
+    return fetchAllRows('payments', 'payment_date', false);
   },
 
   async getPaymentById(id) {
@@ -262,12 +256,7 @@ export const payments = {
 // Read-only audit trail written by database triggers.
 export const history = {
   async getAllHistory() {
-    const { data, error } = await supabase
-      .from('history')
-      .select('*')
-      .order('changed_at', { ascending: false });
-    if (error) throw error;
-    return data;
+    return fetchAllRows('history', 'changed_at', false);
   }
 };
 
@@ -300,14 +289,11 @@ export const helpers = {
    * @returns {Promise<number>} Total profit in rupees
    */
   async totalProfit() {
-    const [salesResult, lotsResult, expensesResult] = await Promise.all([
-      supabase.from('sales').select('*'),
-      supabase.from('lots').select('*'),
-      supabase.from('expenses').select('*')
+    const [salesData, lotsData, expensesData] = await Promise.all([
+      fetchAllRows('sales', 'sale_date', false),
+      fetchAllRows('lots', 'purchase_date', false),
+      fetchAllRows('expenses', 'expense_date', false)
     ]);
-    if (salesResult.error) throw salesResult.error;
-    if (lotsResult.error) throw lotsResult.error;
-    if (expensesResult.error) throw expensesResult.error;
-    return calculateTotalProfit(salesResult.data || [], lotsResult.data || [], expensesResult.data || []).totalProfit;
+    return calculateTotalProfit(salesData || [], lotsData || [], expensesData || []).totalProfit;
   }
 };

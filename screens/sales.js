@@ -214,6 +214,8 @@ function updateSalePreview() {
 
 async function handleSaleSubmit(event) {
   event.preventDefault();
+  const saveButton = document.getElementById("btn-save-sale");
+  if (saveButton) saveButton.disabled = true;
   const form = new FormData(event.currentTarget);
   const lotId = String(form.get("lot_id") || "");
   const lot = lotRows.find(row => row.id === lotId);
@@ -223,11 +225,14 @@ async function handleSaleSubmit(event) {
   const rate = Number(form.get("rate_per_quintal"));
   const rent = Number(form.get("godown_rent_paid") || 0);
   if (!lot || !buyer || !date || !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(rent) || rent < 0) {
+    if (saveButton) saveButton.disabled = false;
     return showToast("Complete the required sale details with valid amounts");
   }
   const validation = validateSale(lot, salesForLot(lot.id, editingSaleId), quantity);
-  if (!validation.valid) return showToast(validation.message);
-
+  if (!validation.valid) {
+    if (saveButton) saveButton.disabled = false;
+    return showToast(validation.message);
+  }
   let email;
   try { email = await requireUserEmail(); }
   catch (err) { return showToast(err.message); }
@@ -276,6 +281,8 @@ async function handleSaleSubmit(event) {
     showToast(err.message?.toLowerCase().includes("receipt") ? err.message : "Could not save sale. Please try again.");
   } finally {
     hideLoading();
+    const btn = document.getElementById("btn-save-sale");
+    if (btn) btn.disabled = false;
   }
 }
 

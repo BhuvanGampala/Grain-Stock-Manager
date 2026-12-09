@@ -5,21 +5,26 @@
     <p class="screen-subtitle">A clear picture of the family business</p>
   </header>
   <div id="dashboard-crop-filters" class="chip-row" role="group" aria-label="Filter dashboard by crop"></div>
+  <div id="dashboard-error" class="dashboard-error hidden" role="alert">
+    <p id="dashboard-error-message">Your ledger could not be loaded. Check your connection and try again.</p>
+    <button type="button" id="dashboard-retry" class="btn btn-secondary">Try again</button>
+  </div>
   <section class="dashboard-summary" aria-label="Summary statistics">
     <article class="metric-card metric-card-primary"><span>Stock in godown</span><strong id="stat-stock">0 quintals</strong><small>Across all crops</small></article>
     <article class="metric-card"><span>Money invested</span><strong id="stat-invested">₹0</strong></article>
-    <article class="metric-card"><span>Profit so far</span><strong class="positive" id="stat-profit">₹0</strong></article>
+    <article class="metric-card"><span id="stat-profit-label">Profit so far</span><strong class="positive" id="stat-profit">₹0</strong></article>
     <article class="metric-card"><span>Other expenses</span><strong id="stat-expenses">₹0</strong></article>
-    <article class="metric-card"><span>Net profit</span><strong class="positive" id="stat-net-profit">₹0</strong></article>
+    <article class="metric-card"><span id="stat-net-profit-label">Net profit</span><strong class="positive" id="stat-net-profit">₹0</strong></article>
     <article class="metric-card metric-card-alert"><span>Pending from buyers</span><strong id="stat-pending-buyers">₹0</strong></article>
     <article class="metric-card metric-card-alert"><span>Owed to farmers</span><strong id="stat-owed-farmers">₹0</strong></article>
+    <article class="metric-card"><span>Average cost per quintal</span><strong id="stat-cost-per-quintal">₹0</strong></article>
   </section>
   <div class="dashboard-lower">
     <section class="surface-panel chart-panel" aria-labelledby="chart-title">
       <h3 id="chart-title">Trading over time</h3>
-      <p class="panel-hint">Last 6 months · ₹ in lakhs</p>
-      <div id="dashboard-chart" class="trade-chart" role="img" aria-label="Monthly purchases and sales"></div>
-      <div class="chart-legend"><span><i class="legend-purchase"></i>Purchases</span><span><i class="legend-sales"></i>Sales</span><span><i class="legend-profit"></i>Profit</span></div>
+      <p class="panel-hint">Last 6 months - bar heights compare monthly totals</p>
+      <div id="dashboard-chart" class="trade-chart" role="group" aria-label="Monthly purchases, sales, and profit or loss"></div>
+      <div class="chart-legend"><span><i class="legend-purchase"></i>Purchases</span><span><i class="legend-sales"></i>Sales</span><span><i class="legend-profit"></i>Profit</span><span><i class="legend-loss"></i>Loss</span></div>
     </section>
     <section class="surface-panel crop-breakdown" aria-labelledby="breakdown-title">
       <h3 id="breakdown-title">Crop by crop</h3>

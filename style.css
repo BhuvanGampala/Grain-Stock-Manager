@@ -1076,6 +1076,7 @@ body { background: var(--color-bg); color: var(--color-text); }
 .chart-bars { height: calc(100% - 23px); width: 100%; display: flex; gap: 4px; align-items: end; justify-content: center; }
 .bar { display: block; width: 9px; border-radius: 2px 2px 0 0; min-height: 3px; }
 .purchase-bar, .legend-purchase { background: #e5b24d; }.sales-bar, .legend-sales { background: #20583c; }.profit-bar, .legend-profit { background: #6a7268; }
+.profit-bar.loss, .legend-loss { background: #c45b47; }.bar-empty { display: none; }.dashboard-error { display: grid; justify-items: start; gap: 10px; padding: 16px; margin-bottom: 16px; border: 1px solid var(--color-border); border-radius: 14px; background: white; }.dashboard-error p { margin: 0; }
 .chart-legend { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 13px; color: var(--color-text-muted); font-size: 12px; }
 .chart-legend span { display: inline-flex; align-items: center; gap: 5px; }.chart-legend i { width: 9px; height: 9px; border-radius: 2px; }
 .crop-stat { padding: 14px 0; border-bottom: 1px solid #eeeee8; font-size: 13px; }.crop-stat:last-child { border-bottom: 0; padding-bottom: 0; }.crop-stat strong { font-weight: 650; }.crop-stat p { margin: 6px 0; color: var(--color-text-muted); }.crop-stat b { font-weight: 650; }

@@ -1,5 +1,5 @@
 import { crops, lots, sales, expenses, payments } from "../db.js";
-import { formatINR, profitByCrop, totalProfit, pendingBuyer, pendingFarmer, profitOnSale } from "../calculations.js";
+import { formatINR, ledgerCalculations, pendingBuyer, pendingFarmer, profitOnSale, purchaseCost, saleRevenue } from "../calculations.js";
 import { getScreenElement, registerScreenModule } from "../screens.js";
 import { escapeHtml } from "./screen-utils.js";
 
@@ -8,6 +8,11 @@ let activeCrop = "";
 let chartResizeBound = false;
 
 async function initDashboard() {
+  const retry = document.getElementById("dashboard-retry");
+  if (retry && retry.dataset.bound !== "true") {
+    retry.dataset.bound = "true";
+    retry.addEventListener("click", initDashboard);
+  }
   try {
     [rows.crops, rows.lots, rows.sales, rows.expenses, rows.payments] = await Promise.all([
       crops.getAllCrops(), lots.getAllLots(), sales.getAllSales(), expenses.getAllExpenses(), payments.getAllPayments()
@@ -15,8 +20,9 @@ async function initDashboard() {
     renderDashboard();
   } catch (error) {
     console.error("Failed to load dashboard:", error);
-    const host = document.getElementById("crop-breakdown-list");
-    if (host) host.innerHTML = '<p class="empty-copy">Your ledger could not be loaded. Check your connection and try again.</p>';
+    document.getElementById("dashboard-error")?.classList.remove("hidden");
+    document.querySelector(".dashboard-summary")?.classList.add("hidden");
+    document.querySelector(".dashboard-lower")?.classList.add("hidden");
   }
   if (!chartResizeBound) {
     window.addEventListener("resize", () => renderChart());
@@ -25,6 +31,9 @@ async function initDashboard() {
 }
 
 function renderDashboard() {
+  document.getElementById("dashboard-error")?.classList.add("hidden");
+  document.querySelector(".dashboard-summary")?.classList.remove("hidden");
+  document.querySelector(".dashboard-lower")?.classList.remove("hidden");
   const filters = document.getElementById("dashboard-crop-filters");
   if (!filters) return;
   const items = [{ id: "", name: "All" }, ...rows.crops.map(crop => ({ id: crop.id, name: crop.name }))];
@@ -43,29 +52,34 @@ function renderDashboard() {
   const visiblePayments = rows.payments.filter(payment => payment.direction === "received"
     ? visibleSales.some(sale => sale.id === payment.link_id)
     : visibleLots.some(lot => lot.id === payment.link_id));
-  const stock = visibleLots.reduce((sum, lot) => sum + Number(lot.qty_quintals || 0), 0)
-    - visibleSales.reduce((sum, sale) => sum + Number(sale.quantity_quintals || 0), 0);
-  const invested = visibleLots.reduce((sum, lot) => sum + Number(lot.cost_total || 0), 0)
-    + visibleExpenses.filter(expense => expense.lot_id).reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
-  const profit = totalProfit(visibleSales, visibleLots, visibleExpenses);
-  const generalExpenses = visibleExpenses.filter(expense => !expense.lot_id).reduce((sum, expense) => sum + Number(expense.amount || 0), 0);
+  const calculations = ledgerCalculations(rows.crops.filter(crop => !activeCrop || crop.id === activeCrop), visibleLots, visibleSales, visibleExpenses);
+  const totals = calculations.total;
   const pendingBuyers = visibleSales.reduce((sum, sale) => sum + pendingBuyer(sale, visiblePayments).pending, 0);
   const owedFarmers = visibleLots.reduce((sum, lot) => sum + pendingFarmer(lot, visiblePayments).pending, 0);
   const set = (id, value) => { const el = document.getElementById(id); if (el) el.textContent = value; };
-  set("stat-stock", `${Math.max(0, stock).toLocaleString("en-IN", { maximumFractionDigits: 1 })} quintals`);
-  set("stat-invested", formatINR(invested));
-  set("stat-profit", formatINR(profit.totalProfit));
-  set("stat-expenses", formatINR(generalExpenses));
-  set("stat-net-profit", formatINR(profit.netProfit));
+  set("stat-stock", `${totals.stock.toLocaleString("en-IN", { maximumFractionDigits: 1 })} quintals`);
+  set("stat-invested", formatINR(totals.invested));
+  set("stat-cost-per-quintal", `${formatINR(totals.costPerQuintal)}/Qtl`);
+  set("stat-profit", formatINR(totals.profit));
+  set("stat-expenses", formatINR(calculations.generalExpenses));
+  set("stat-net-profit", formatINR(totals.netProfit));
   set("stat-pending-buyers", formatINR(pendingBuyers));
   set("stat-owed-farmers", formatINR(owedFarmers));
+  const profitValue = document.getElementById("stat-profit");
+  const netProfitValue = document.getElementById("stat-net-profit");
+  profitValue?.classList.toggle("negative", totals.profit < 0);
+  profitValue?.classList.toggle("positive", totals.profit >= 0);
+  netProfitValue?.classList.toggle("negative", totals.netProfit < 0);
+  netProfitValue?.classList.toggle("positive", totals.netProfit >= 0);
+  set("stat-profit-label", totals.profit < 0 ? "Loss so far" : "Profit so far");
+  set("stat-net-profit-label", totals.netProfit < 0 ? "Net loss" : "Net profit");
   const subtitle = document.querySelector(".metric-card-primary small");
   if (subtitle) subtitle.textContent = activeCrop ? `Available ${rows.crops.find(crop => crop.id === activeCrop)?.name || "crop"} stock` : `Across ${rows.crops.map(crop => crop.name).join(", ") || "all crops"}`;
 
   const breakdown = document.getElementById("crop-breakdown-list");
   if (breakdown) {
-    const stats = profitByCrop(visibleSales, visibleLots, rows.crops.filter(crop => !activeCrop || crop.id === activeCrop), visibleExpenses);
-    breakdown.innerHTML = stats.length ? stats.map(stat => `<article class="crop-stat"><strong>${escapeHtml(stat.cropName)} · ${Math.max(0, stat.stock).toLocaleString("en-IN", { maximumFractionDigits: 1 })} quintals left</strong><p>Invested ${formatINR(stat.invested)} <span>·</span> Sold ${stat.sold.toLocaleString("en-IN", { maximumFractionDigits: 1 })} quintals</p><b class="${stat.profit < 0 ? "negative" : "positive"}">${stat.profit < 0 ? "Loss " : "Profit "}${formatINR(Math.abs(stat.profit))}</b></article>`).join("") : '<p class="empty-copy">Add a crop to start your ledger.</p>';
+    const stats = calculations.crops;
+    breakdown.innerHTML = stats.length ? stats.map(stat => `<article class="crop-stat"><strong>${escapeHtml(stat.cropName)} · ${stat.stock.toLocaleString("en-IN", { maximumFractionDigits: 1 })} quintals left</strong><p>Invested ${formatINR(stat.invested)} <span>·</span> Cost ${formatINR(stat.costPerQuintal)}/Qtl <span>·</span> Sold ${stat.sold.toLocaleString("en-IN", { maximumFractionDigits: 1 })} quintals</p><b class="${stat.profit < 0 ? "negative" : "positive"}">${stat.profit < 0 ? "Loss " : "Profit "}${formatINR(Math.abs(stat.profit))}</b></article>`).join("") : '<p class="empty-copy">Add a crop to start your ledger.</p>';
   }
   renderChart(visibleLots, visibleSales);
 }
@@ -80,13 +94,19 @@ function renderChart(visibleLots = rows.lots.filter(lot => !activeCrop || lot.cr
     const inMonth = value => { const d = new Date(`${value}T00:00:00`); return d.getFullYear() === date.getFullYear() && d.getMonth() === date.getMonth(); };
     const monthLots = visibleLots.filter(lot => inMonth(lot.purchase_date));
     const monthSales = visibleSales.filter(sale => inMonth(sale.sale_date));
-    const purchase = monthLots.reduce((sum, lot) => sum + Number(lot.cost_total || 0), 0);
-    const sold = monthSales.reduce((sum, sale) => sum + Number(sale.quantity_quintals || 0) * Number(sale.rate_per_quintal || 0), 0);
+    const purchase = monthLots.reduce((sum, lot) => sum + purchaseCost(lot), 0);
+    const sold = monthSales.reduce((sum, sale) => sum + saleRevenue(sale), 0);
     const saleProfit = monthSales.reduce((sum, sale) => { const lot = lotMap.get(sale.lot_id); return sum + (lot ? profitOnSale(sale, lot, rows.expenses) : 0); }, 0);
-    return { month: date.toLocaleDateString("en-IN", { month: "short" }), purchase, sold, profit: Math.abs(saleProfit) };
+    return { month: date.toLocaleDateString("en-IN", { month: "short", year: "2-digit" }), purchase, sold, profit: saleProfit };
   });
-  const max = Math.max(1, ...data.flatMap(d => [d.purchase, d.sold]));
-  container.innerHTML = data.map(item => `<div class="chart-month"><div class="chart-bars"><i class="bar purchase-bar" style="height:${Math.max(3, item.purchase / max * 100)}%" title="Purchases ${formatINR(item.purchase)}"></i><i class="bar sales-bar" style="height:${Math.max(3, item.sold / max * 100)}%" title="Sales ${formatINR(item.sold)}"></i><i class="bar profit-bar" style="height:${Math.max(3, item.profit / max * 100)}%" title="Profit ${formatINR(item.profit)}"></i></div><span>${item.month}</span></div>`).join("");
+  const max = Math.max(1, ...data.flatMap(item => [item.purchase, item.sold, Math.abs(item.profit)]));
+  const barHeight = value => value === 0 ? 0 : Math.max(3, Math.abs(value) / max * 100);
+  container.innerHTML = data.map(item => {
+    const outcome = item.profit < 0 ? "Loss" : "Profit";
+    const summary = `${item.month}: purchases ${formatINR(item.purchase)}, sales ${formatINR(item.sold)}, ${outcome.toLowerCase()} ${formatINR(Math.abs(item.profit))}`;
+    const bar = (className, value, label) => `<span class="bar ${className}${value === 0 ? " bar-empty" : ""}" style="height:${barHeight(value)}%" title="${label} ${formatINR(Math.abs(value))}" aria-hidden="true"></span>`;
+    return `<div class="chart-month" role="group" aria-label="${summary}"><div class="chart-bars" aria-hidden="true">${bar("purchase-bar", item.purchase, "Purchases")}${bar("sales-bar", item.sold, "Sales")}${bar(`profit-bar${item.profit < 0 ? " loss" : ""}`, item.profit, outcome)}</div><span>${item.month}</span></div>`;
+  }).join("");
 }
 
 registerScreenModule("dashboard", initDashboard);

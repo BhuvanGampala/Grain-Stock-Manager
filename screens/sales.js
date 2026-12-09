@@ -3,7 +3,7 @@
 import { crops, expenses, lots, sales } from "../db.js";
 import { supabase } from "../supabase.js";
 import {
-  costPerQuintal, formatDate, formatDateInput, formatINR,
+  formatDate, formatDateInput, formatINR, saleCalculation,
   remainingStock, todayInputFormat, validateSale
 } from "../calculations.js";
 import { showLoading, hideLoading, showToast } from "../app.js";
@@ -198,13 +198,12 @@ function updateSalePreview() {
   const quantity = Number(document.getElementById("sale-quantity")?.value) || 0;
   const rate = Number(document.getElementById("sale-rate")?.value) || 0;
   const rent = Number(document.getElementById("sale-godown-rent")?.value) || 0;
-  const revenue = quantity * rate;
-  const cogs = lot ? quantity * costPerQuintal(lot, expenseRows) : 0;
+  const calculated = saleCalculation({ quantity_quintals: quantity, rate_per_quintal: rate, godown_rent_paid: rent }, lot, expenseRows);
   const values = {
-    "sale-calc-revenue": formatINR(revenue),
-    "sale-calc-cogs": formatINR(cogs),
-    "sale-calc-rent": formatINR(rent),
-    "sale-calc-profit": formatINR(revenue - cogs - rent)
+    "sale-calc-revenue": formatINR(calculated.revenue),
+    "sale-calc-cogs": formatINR(calculated.costOfGoods),
+    "sale-calc-rent": formatINR(calculated.rent),
+    "sale-calc-profit": formatINR(calculated.profit)
   };
   Object.entries(values).forEach(([id, value]) => {
     const element = document.getElementById(id);
@@ -314,15 +313,16 @@ function renderSales() {
   list.innerHTML = visible.map(sale => {
     const lot = lotRows.find(row => row.id === sale.lot_id);
     const crop = cropRows.find(row => row.id === lot?.crop_id);
-    const revenue = Number(sale.quantity_quintals) * Number(sale.rate_per_quintal);
+    const calculated = saleCalculation(sale, lot, expenseRows);
     return `
       <article class="card">
         <div class="flex justify-between items-start">
           <div><h3 class="list-item-title">${escapeHtml(sale.buyer_name)}</h3>
             <p class="list-item-meta">${formatDate(sale.sale_date)} · ${escapeHtml(crop?.name || "Unknown crop")} · ${escapeHtml(lot?.seller || "Unknown lot")}</p></div>
-          <strong>${formatINR(revenue)}</strong>
+          <strong>${formatINR(calculated.revenue)}</strong>
         </div>
-        <p class="text-sm">${Number(sale.quantity_quintals).toFixed(3)} Qtl × ${formatINR(sale.rate_per_quintal)}/Qtl · Rent ${formatINR(sale.godown_rent_paid)}</p>
+        <p class="text-sm">${Number(sale.quantity_quintals).toFixed(3)} Qtl × ${formatINR(sale.rate_per_quintal)}/Qtl · Cost ${formatINR(calculated.costPerQuintal)}/Qtl</p>
+        <p class="text-sm ${calculated.profit < 0 ? "negative" : "positive"}">Profit after rent: ${formatINR(calculated.profit)} · Rent ${formatINR(calculated.rent)}</p>
         ${sale.notes ? `<p class="text-sm text-muted">${escapeHtml(sale.notes)}</p>` : ""}
         ${sale.receipt_image_path ? `<button type="button" class="outline-action receipt-link" data-receipt-path="${escapeHtml(sale.receipt_image_path)}">View bill photo</button>` : ""}
         <div class="flex gap-sm mt-sm">

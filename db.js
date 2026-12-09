@@ -4,6 +4,8 @@
  * Exported as a named object with functions for each table.
  */
 
+import { remainingStock as calculateRemainingStock, totalProfit as calculateTotalProfit } from "./calculations.js";
+
 // Initialize Supabase client - will be set by app.js after config.js is loaded
 let supabase;
 
@@ -277,26 +279,20 @@ export const helpers = {
    * @returns {Promise<number>} Remaining quantity in quintals
    */
   async remainingStock(lotId) {
-    // Get total purchased quantity (qty_quintals from lots table)
     const { data: lotData, error: lotError } = await supabase
       .from('lots')
-      .select('qty_quintals')
+      .select('*')
       .eq('id', lotId)
       .single();
 
     if (lotError) throw lotError;
-    const purchased = parseFloat(lotData.qty_quintals) || 0;
-
-    // Get total sold quantity
     const { data: salesData, error: salesError } = await supabase
       .from('sales')
-      .select('quantity_quintals')
+      .select('lot_id, quantity_quintals')
       .eq('lot_id', lotId);
 
     if (salesError) throw salesError;
-    const sold = salesData ? (salesData.reduce((sum, sale) => sum + parseFloat(sale.quantity_quintals), 0)) : 0;
-
-    return purchased - sold;
+    return calculateRemainingStock(lotData, salesData || []);
   },
 
   /**
@@ -304,23 +300,14 @@ export const helpers = {
    * @returns {Promise<number>} Total profit in rupees
    */
   async totalProfit() {
-    const { data, error } = await supabase
-      .from('sales')
-      .select('quantity_quintals, rate_per_quintal, godown_rent_paid');
-    if (error) throw error;
-
-    let totalProfit = 0;
-    data.forEach(sale => {
-      const revenue = parseFloat(sale.quantity_quintals) * parseFloat(sale.rate_per_quintal);
-      const cogs = parseFloat(sale.quantity_quintals) *
-        ( // Simplified: assume cost per quintal is avg of lot cost
-          (sale.lot_cost_total || 0) /
-          (sale.lot_qty_quintals || 1)
-        );
-      const profit = revenue - cogs - parseFloat(sale.godown_rent_paid);
-      totalProfit += profit;
-    });
-
-    return totalProfit;
+    const [salesResult, lotsResult, expensesResult] = await Promise.all([
+      supabase.from('sales').select('*'),
+      supabase.from('lots').select('*'),
+      supabase.from('expenses').select('*')
+    ]);
+    if (salesResult.error) throw salesResult.error;
+    if (lotsResult.error) throw lotsResult.error;
+    if (expensesResult.error) throw expensesResult.error;
+    return calculateTotalProfit(salesResult.data || [], lotsResult.data || [], expensesResult.data || []).totalProfit;
   }
 };

@@ -4,7 +4,7 @@ This document explains every file in plain language. Updated after each build st
 
 ---
 
-## Local Implementation Walkthrough (Stages 2-4)
+## Local Implementation Walkthrough (Stages 2-6)
 
 ### Root Files
 
@@ -17,7 +17,7 @@ This document explains every file in plain language. Updated after each build st
 | `config.js` | **Runtime config.** Exports `SUPABASE_URL` and `SUPABASE_ANON_KEY` — both filled in with the project's values. No secrets here; the anon key is public by design. |
 | `auth.js` | **Login/logout/session.** `initAuth()` listens for Supabase session changes. `bindAuthControls()` attaches the login form and logout button after their elements exist. `handleLogin()` calls `supabase.auth.signInWithPassword()` and shows distinct messages for an unconfirmed email and invalid credentials. |
 | `db.js` | **Database CRUD layer.** Single module for all Supabase operations. Exports `setSupabase(client)` to receive the client from `app.js`. Exports objects: `crops`, `lots`, `sales`, `expenses`, `payments`, `helpers`. Each provides `create*`, `get*`, `update*`, `delete*` methods. `helpers` includes `remainingStock()` and `totalProfit()`. |
-| `calculations.js` | **All business logic in one file.** Pure functions: `remainingStock`, `validateSale`, `costPerQuintal`, `profitOnSale`, `totalProfit`, `profitByCrop`, `resultStatus`, `storageDays`, `pendingBuyer`, `pendingFarmer`, `formatINR`, `formatDate`, `formatDateInput`, `todayInputFormat`, `lotCostPerQuintal`, `paymentStatusClass`, `profitStatusClass`. |
+| `calculations.js` | **All business logic in one file.** Pure functions include `purchaseQuantity`, `purchaseCost`, `remainingStock`, `costPerQuintal`, `saleCalculation`, `lotCalculation`, `ledgerCalculations`, payment helpers, and display formatters. |
 | `screens.js` | **Dynamic screen loader.** Fetches screen HTML from `screens/*.html` via `fetch()`, caches it in a `Map`, injects into the corresponding `<section>`. Maintains a `screenModules` map of init functions (registered by each screen module). Exports `loadScreen(name)`, `initScreen(name)`, `registerScreenModule(name, fn)`, `getScreenElement(name)`. |
 | `screen-map.js` | Maps each screen name to its section ID. Both the router and screen loader use this shared map. |
 | `manifest.json` | **PWA manifest.** Tells the browser the app name, icons, theme color, display mode (standalone), and start URL. Required for "Add to Home Screen". |
@@ -30,7 +30,8 @@ This document explains every file in plain language. Updated after each build st
 | File | What It Does |
 |------|--------------|
 | `screens/login.html` | Login form markup with email/password inputs. |
-| `screens/dashboard.html` | Dashboard with stats grid, pending money cards, chart canvas, per-crop breakdown table. |
+| `screens/dashboard.html` | Dashboard with summary cards, crop filters, monthly chart container, and per-crop breakdown. |
+| `screens/dashboard.js` | Loads dashboard data, filters totals and chart by crop, and renders monthly purchase/sales/profit bars with loading errors and retry handling. |
 | `screens/lots.html` | Lots list + add/edit purchase form (crop, date, seller, bags, kg/bag, rate, notes). |
 | `screens/sales.html` | Sales list + record/edit sale form. |
 | `screens/expenses.html` | Expenses list + add/edit expense form. |
@@ -38,7 +39,7 @@ This document explains every file in plain language. Updated after each build st
 | `screens/payments.html` | Payments list + add/edit payment form. |
 | `screens/history.html` | History table (date, table, record ID, operation, changed by). |
 | `screens/lots.js` | **Lots screen module.** Handles purchase creation/editing, crop filtering, remaining-stock display, seller suggestions, and adding a crop from the purchase form. Uses the signed-in email for audit fields and leaves generated quantity/cost columns to the database. |
-| `screens/sales.js` | **Sales screen module.** Handles sale listing, crop filtering, lot selection, stock validation, sale editing/deletion, and the sale form preview. Receipt upload is still pending. |
+| `screens/sales.js` | **Sales screen module.** Handles sale listing, crop filtering, lot selection, stock validation, sale editing/deletion, receipt storage, and displays revenue, cost per quintal, and profit after rent from the shared calculation module. |
 | `screens/expenses.js` | **Expenses screen module.** Handles general and lot-linked expense create/edit/delete, lot selection, and crop filtering. |
 | `screens/crops.js` | **Crops screen module.** Handles crop creation, renaming, and deletion when no lots reference the crop. |
 | `screens/screen-utils.js` | Shared helpers for escaping user text in generated HTML and getting the signed-in email for audit fields. |
@@ -92,8 +93,8 @@ This document explains every file in plain language. Updated after each build st
 - **Cache:** Screen HTML is cached in a `Map` after first fetch so subsequent navigations are instant.
 - **Module registration:** Each screen module (e.g., `screens/lots.js`) calls `registerScreenModule("lots", initLotsScreen)` at the bottom. `screens.js` maintains a `screenModules` Map.
 - **Init is idempotent:** `loadScreen()` checks `section.dataset.loaded` before fetching. `initScreen()` only runs if a module is registered.
-- **Lazy module loading:** `initScreen()` imports the matching screen behavior module the first time a user opens Lots, Sales, Expenses, or Crops. Those modules register their initializer with `screens.js`.
-- **Current limitation:** Dashboard, Payments, and History have markup only. Receipt upload, CSV export, and service-worker registration are still pending. Live Supabase form behavior has not yet been browser-verified.
+- **Lazy module loading:** `initScreen()` imports the matching screen behavior module the first time a user opens a screen. Each module registers its initializer with `screens.js`.
+- **Current limitation:** Payments and History workflows, CSV export, and service-worker registration remain unfinished. Receipt photo upload works in the Sales module, but browser-side resizing is still pending. The user has confirmed login and Stage 4 crop, purchase, sale, and expense flows work.
 - **No build step:** Uses native `fetch()` and ES modules. Works on GitHub Pages.
 
 ---
@@ -278,14 +279,24 @@ index.html
 
 | PDF Stage | Work remaining | Current state |
 |-----------|---------------|---------------|
-| 3 | Verify login with the shared Supabase account | Code is wired locally; user requested to check credentials later |
-| 4 | Finish and verify crop, lot, sale, and expense flows | Local modules are present; browser verification remains |
-| 5 | Connect and verify the business calculations throughout the app | Helpers exist; dashboard and status use remain |
-| 6 | Dashboard stats, crop breakdown, filter, and chart | Markup only |
-| 7 | Payments, result status, and history screen | Markup only; payment caps still need enforcement |
-| 8 | Receipt upload/resize/delete, CSV export, and service-worker registration | Receipt bucket and policies are ready; app features pending |
+| 3 | Login with the shared Supabase account | User confirmed login works |
+| 4 | Crop, purchase, sale, and expense flows | User confirmed all four flows work |
+| 5 | Stock, cost per quintal, and profit calculations | Implemented locally; user walkthrough is pending |
+| 6 | Dashboard totals, crop breakdown, filter, and chart | Implemented locally; user review is pending |
+| 7 | Payments, result status, and history screen | Work remains; payment caps need enforcement |
+| 8 | Receipt resizing, CSV export, and service-worker registration | Receipt storage flow exists; resizing, export, and registration remain |
 | 9 | Verify keep-alive workflow and GitHub secrets | Workflow exists; Actions run not verified |
+
+### Stage 5 Calculation Flow
+
+- `purchaseQuantity()` calculates quintals from bags and kilograms per bag.
+- `purchaseCost()` reads the database-generated purchase total, with a form-data fallback.
+- `remainingStock()` subtracts all sales for a lot from its purchased quantity.
+- `costPerQuintal()` includes that lot's direct expenses and excludes sale-specific godown rent.
+- `saleCalculation()` returns sale revenue, cost per quintal, cost of goods, rent, and profit after rent.
+- `lotCalculation()` and `ledgerCalculations()` provide per-lot, overall, and per-crop figures. General expenses stay separate and are not assigned arbitrarily to a crop.
+- The purchase form, lot list, sale preview/list, and dashboard consume these shared calculations rather than reimplementing the formulas in screen code.
 
 ---
 
-*Walkthrough updated through the current local implementation; browser verification is still pending.*
+*Walkthrough reflects local Stage 5 and Stage 6 work; user review of both stages is pending.*

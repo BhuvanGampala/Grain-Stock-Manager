@@ -11,9 +11,28 @@
  * @returns {number} Remaining quantity in quintals
  */
 export function remainingStock(lot, sales = []) {
-  const purchased = parseFloat(lot.qty_quintals) || 0;
-  const sold = sales.reduce((sum, sale) => sum + (parseFloat(sale.quantity_quintals) || 0), 0);
+  const purchased = numberOrZero(lot?.qty_quintals);
+  const sold = sales.reduce((sum, sale) => sum + numberOrZero(sale.quantity_quintals), 0);
   return Math.max(0, purchased - sold);
+}
+
+/** Convert a value from a database row or form into a finite number. */
+function numberOrZero(value) {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+}
+
+/** Calculate purchased quintals from bag count and kilograms per bag. */
+export function purchaseQuantity(numBags, kgPerBag) {
+  const bags = typeof numBags === "object" ? numberOrZero(numBags?.num_bags) : numberOrZero(numBags);
+  const kilograms = typeof numBags === "object" ? numberOrZero(numBags?.kg_per_bag) : numberOrZero(kgPerBag);
+  return (bags * kilograms) / 100;
+}
+
+/** Return the purchase total, using the database generated value when present. */
+export function purchaseCost(lot) {
+  if (lot?.cost_total !== null && lot?.cost_total !== undefined) return numberOrZero(lot.cost_total);
+  return purchaseQuantity(lot) * numberOrZero(lot?.rate_per_quintal);
 }
 
 /**
@@ -44,15 +63,15 @@ export function validateSale(lot, existingSales, newSaleQty) {
  * @returns {number} Cost per quintal in rupees
  */
 export function costPerQuintal(lot, expenses = []) {
-  const totalQty = parseFloat(lot.qty_quintals) || 0;
+  const totalQty = numberOrZero(lot?.qty_quintals) || purchaseQuantity(lot);
   if (totalQty === 0) return 0;
 
-  const purchaseCost = parseFloat(lot.cost_total) || 0;
+  const lotPurchaseCost = purchaseCost(lot);
   const directExpenses = expenses
-    .filter(e => e.lot_id === lot.id)
-    .reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+    .filter(e => e.lot_id === lot?.id)
+    .reduce((sum, e) => sum + numberOrZero(e.amount), 0);
 
-  return (purchaseCost + directExpenses) / totalQty;
+  return (lotPurchaseCost + directExpenses) / totalQty;
 }
 
 /**
@@ -64,15 +83,28 @@ export function costPerQuintal(lot, expenses = []) {
  * @returns {number} Profit in rupees (can be negative for loss)
  */
 export function profitOnSale(sale, lot, expenses = []) {
-  const qty = parseFloat(sale.quantity_quintals) || 0;
-  const rate = parseFloat(sale.rate_per_quintal) || 0;
-  const godownRent = parseFloat(sale.godown_rent_paid) || 0;
+  return saleCalculation(sale, lot, expenses).profit;
+}
 
-  const revenue = qty * rate;
-  const costPerQtl = costPerQuintal(lot, expenses);
-  const cogs = qty * costPerQtl;
+/** Calculate a sale's revenue, allocated lot cost, rent, and profit together. */
+export function saleCalculation(sale, lot, expenses = []) {
+  const quantity = numberOrZero(sale?.quantity_quintals);
+  const revenue = saleRevenue(sale);
+  const costPerQtl = lot ? costPerQuintal(lot, expenses) : 0;
+  const costOfGoods = quantity * costPerQtl;
+  const rent = numberOrZero(sale?.godown_rent_paid);
+  return { revenue, costPerQuintal: costPerQtl, costOfGoods, rent, profit: revenue - costOfGoods - rent };
+}
 
-  return revenue - cogs - godownRent;
+/** Calculate stock, average cost, and accumulated sale profit for one lot. */
+export function lotCalculation(lot, sales = [], expenses = []) {
+  const lotSales = sales.filter(sale => sale.lot_id === lot?.id);
+  return {
+    remainingStock: remainingStock(lot, lotSales),
+    costPerQuintal: costPerQuintal(lot, expenses),
+    soldQuantity: lotSales.reduce((sum, sale) => sum + numberOrZero(sale.quantity_quintals), 0),
+    profit: lotSales.reduce((sum, sale) => sum + profitOnSale(sale, lot, expenses), 0)
+  };
 }
 
 /**
@@ -98,7 +130,7 @@ export function totalProfit(sales, lots, expenses) {
   // General expenses (not linked to any lot)
   const generalExpenses = expenses
     .filter(e => !e.lot_id)
-    .reduce((sum, e) => sum + (parseFloat(e.amount) || 0), 0);
+    .reduce((sum, e) => sum + numberOrZero(e.amount), 0);
 
   const netProfit = totalSaleProfit - generalExpenses;
 
@@ -109,86 +141,72 @@ export function totalProfit(sales, lots, expenses) {
   };
 }
 
+/** Calculate overall and per-crop stock, investment, cost, and sale-profit figures. */
+export function ledgerCalculations(crops = [], lots = [], sales = [], expenses = []) {
+  const cropStats = new Map(crops.map(crop => [crop.id, {
+    cropId: crop.id, cropName: crop.name, purchasedQuantity: 0, sold: 0,
+    stock: 0, invested: 0, costPerQuintal: 0, profit: 0
+  }]));
+  const lotMap = new Map(lots.map(lot => [lot.id, lot]));
+  const directExpensesByLot = new Map();
+  expenses.forEach(expense => {
+    if (expense.lot_id && lotMap.has(expense.lot_id)) {
+      const amount = numberOrZero(expense.amount);
+      directExpensesByLot.set(expense.lot_id, (directExpensesByLot.get(expense.lot_id) || 0) + amount);
+    }
+  });
+
+  lots.forEach(lot => {
+    const stat = cropStats.get(lot.crop_id);
+    if (!stat) return;
+    const quantity = numberOrZero(lot.qty_quintals) || purchaseQuantity(lot);
+    stat.purchasedQuantity += quantity;
+    stat.invested += purchaseCost(lot) + (directExpensesByLot.get(lot.id) || 0);
+  });
+
+  sales.forEach(sale => {
+    const lot = lotMap.get(sale.lot_id);
+    const stat = lot && cropStats.get(lot.crop_id);
+    if (!stat) return;
+    stat.sold += numberOrZero(sale.quantity_quintals);
+    stat.profit += profitOnSale(sale, lot, expenses);
+  });
+
+  const cropResults = Array.from(cropStats.values()).map(stat => ({
+    ...stat,
+    stock: Math.max(0, stat.purchasedQuantity - stat.sold),
+    costPerQuintal: stat.purchasedQuantity > 0 ? stat.invested / stat.purchasedQuantity : 0
+  }));
+  const totalQuantity = cropResults.reduce((sum, stat) => sum + stat.purchasedQuantity, 0);
+  const totalInvested = cropResults.reduce((sum, stat) => sum + stat.invested, 0);
+  const soldQuantity = cropResults.reduce((sum, stat) => sum + stat.sold, 0);
+  const profit = totalProfit(sales, lots, expenses);
+
+  return {
+    total: {
+      purchasedQuantity: totalQuantity,
+      soldQuantity,
+      stock: Math.max(0, totalQuantity - soldQuantity),
+      invested: totalInvested,
+      costPerQuintal: totalQuantity > 0 ? totalInvested / totalQuantity : 0,
+      profit: profit.totalProfit,
+      netProfit: profit.netProfit
+    },
+    generalExpenses: profit.generalExpenses,
+    crops: cropResults
+  };
+}
+
 /**
  * Calculate profit grouped by crop
  * @param {Array} sales - All sales
  * @param {Array} lots - All lots
  * @param {Array} crops - All crops
  * @param {Array} expenses - All expenses
- * @returns {Array} [{ cropId, cropName, stock, invested, sold, profit, netProfit }]
+ * @returns {Array} Crop-level stock, investment, weighted cost, and sale-profit figures
  */
 export function profitByCrop(sales, lots, crops, expenses) {
-  const cropMap = new Map(crops.map(c => [c.id, c.name]));
-  const lotMap = new Map(lots.map(l => [l.id, l]));
-
-  // Group by crop
-  const cropStats = new Map();
-
-  // Initialize with all crops
-  crops.forEach(crop => {
-    cropStats.set(crop.id, {
-      cropId: crop.id,
-      cropName: crop.name,
-      stock: 0,
-      invested: 0,
-      sold: 0,
-      profit: 0,
-      generalExpenses: 0
-    });
-  });
-
-  // Process lots (purchases)
-  lots.forEach(lot => {
-    const stat = cropStats.get(lot.crop_id);
-    if (!stat) return;
-
-    const qty = parseFloat(lot.qty_quintals) || 0;
-    const cost = parseFloat(lot.cost_total) || 0;
-    const sold = 0;
-    const profit = 0;
-
-    stat.stock += qty;
-    stat.invested += cost;
-  });
-
-  // Process expenses linked to lots
-  expenses.forEach(expense => {
-    if (expense.lot_id && lotMap.has(expense.lot_id)) {
-      const lot = lotMap.get(expense.lot_id);
-      const stat = cropStats.get(lot.crop_id);
-      if (stat) {
-        stat.invested += parseFloat(expense.amount) || 0;
-      }
-    } else {
-      // General expense - distribute or track separately
-      // For simplicity, add to first crop or track separately
-      const firstStat = cropStats.values().next().value;
-      if (firstStat) firstStat.generalExpenses += parseFloat(expense.amount) || 0;
-    }
-  });
-
-  // Process sales
-  sales.forEach(sale => {
-    const lot = lotMap.get(sale.lot_id);
-    if (!lot) return;
-
-    const stat = cropStats.get(lot.crop_id);
-    if (!stat) return;
-
-    const qty = parseFloat(sale.quantity_quintals) || 0;
-    const rate = parseFloat(sale.rate_per_quintal) || 0;
-    const godownRent = parseFloat(sale.godown_rent_paid) || 0;
-
-    stat.sold += qty;
-    stat.stock -= qty;
-    stat.profit += profitOnSale(sale, lot, expenses);
-  });
-
-  // Convert to array with net profit
-  return Array.from(cropStats.values()).map(stat => ({
-    ...stat,
-    netProfit: stat.profit - stat.generalExpenses
-  }));
+  return ledgerCalculations(crops, lots, sales, expenses).crops;
 }
 
 /**

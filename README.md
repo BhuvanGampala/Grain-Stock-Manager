@@ -52,10 +52,40 @@ Grain Stock Manager/
 ```
 ## Current Status
 
-The current local checkout contains work that has not been pushed to GitHub.
-Screen layouts and interactions follow the linked Figma design. Authentication
-and the database-backed flows have not been verified against the live Supabase
-project in this pass. Service worker registration remains pending.
+The current local checkout contains the Figma-based screens, Stage 5
+calculation integration, and Stage 6 dashboard work. You confirmed login and
+the Stage 4 crop, purchase, sale, and expense flows work. Stage 5 has 9 passing
+local calculation unit tests; Stage 5 and Stage 6 are ready for your review.
+Payments/history, CSV export, service-worker registration, and some receipt/PWA
+work remain. Changes in the local checkout are not pushed until committed and
+published.
+
+### Stage 5: Calculation Walkthrough
+
+The app calculates purchase quantity, remaining stock, cost per quintal
+(purchase cost plus expenses linked to that lot), and profit on each sale after
+the godown rent for that shipment. The same shared calculations feed overall
+and per-crop figures. General expenses stay separate and are not assigned to a
+crop.
+
+To check the calculation flow in the app, use an example purchase of 200 bags
+at 50 kg each and a purchase rate of ₹2,000 per quintal. That is 100 quintals
+and ₹2,00,000 purchase cost. Add ₹5,000 of expenses linked to that lot: its
+cost becomes ₹2,050 per quintal. Sell 10 quintals at ₹2,300 per quintal with
+₹1,000 godown rent: the sale should show ₹23,000 revenue, ₹20,500 cost of
+goods, and ₹1,500 profit after rent, with 90 quintals remaining. The dashboard
+and crop breakdown should reflect the same stock, cost, and profit figures.
+
+### Stage 6: Dashboard
+
+The dashboard summarizes available stock, total invested, weighted average
+cost per quintal, sale profit, general expenses, net profit, and pending buyer
+and farmer balances. The crop chips filter the summary, crop breakdown, and
+six-month purchase/sales/profit chart. The crop breakdown reports remaining
+stock, invested amount, average cost, quantity sold, and profit for each crop.
+The chart marks monthly losses in red and includes the year in month labels.
+If dashboard data cannot load, the summary is hidden and a retry action is
+shown rather than leaving stale totals on screen.
 
 ## Stage 2: Supabase Setup Checklist
 

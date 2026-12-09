@@ -4,14 +4,15 @@
  */
 
 import { getScreenElement, registerScreenModule } from "../screens.js";
-import { crops, lots, sales } from "../db.js";
-import { formatINR, formatDate, formatDateInput, todayInputFormat, remainingStock } from "../calculations.js";
+import { crops, expenses, lots, sales } from "../db.js";
+import { formatINR, formatDate, formatDateInput, todayInputFormat, remainingStock, purchaseQuantity, purchaseCost, costPerQuintal } from "../calculations.js";
 import { showLoading, hideLoading, showToast } from "../app.js";
 import { requireUserEmail, escapeHtml } from "./screen-utils.js";
 
 let allCrops = [];
 let allLots = [];
 let allSales = [];
+let allExpenses = [];
 let currentFilterCropId = "";
 let editingLotId = null;
 
@@ -247,8 +248,8 @@ function updateCalculatedFields() {
   const kgPerBag = parseFloat(document.getElementById("lot-kg-per-bag").value) || 0;
   const rate = parseFloat(document.getElementById("lot-rate").value) || 0;
 
-  const qtyQuintals = (numBags * kgPerBag) / 100;
-  const totalCost = qtyQuintals * rate;
+  const qtyQuintals = purchaseQuantity(numBags, kgPerBag);
+  const totalCost = purchaseCost({ num_bags: numBags, kg_per_bag: kgPerBag, rate_per_quintal: rate });
 
   document.getElementById("lot-calc-quantity").textContent = qtyQuintals.toFixed(2);
   document.getElementById("lot-calc-cost").textContent = formatINR(totalCost);
@@ -322,7 +323,7 @@ async function handleLotSubmit(event) {
  */
 async function loadAndRenderLots() {
   try {
-    [allLots, allSales] = await Promise.all([lots.getAllLots(), sales.getAllSales()]);
+    [allLots, allSales, allExpenses] = await Promise.all([lots.getAllLots(), sales.getAllSales(), expenses.getAllExpenses()]);
     populateSellerSuggestions();
     renderLotsList();
   } catch (err) {
@@ -368,6 +369,7 @@ function renderLotsList() {
     const cropName = escapeHtml(crop ? crop.name : "Unknown");
     const seller = escapeHtml(lot.seller);
     const stockRemaining = remainingStock(lot, allSales.filter(sale => sale.lot_id === lot.id));
+    const lotCost = costPerQuintal(lot, allExpenses);
 
     return `
       <div class="card lot-card" data-lot-id="${lot.id}">
@@ -383,8 +385,8 @@ function renderLotsList() {
           <span class="font-medium">${formatINR(lot.cost_total)}</span>
         </div>
         <div class="flex justify-between mt-xs text-sm text-muted">
-          <span>Rate: ${formatINR(lot.rate_per_quintal)}/Qtl</span>
-          <span>Cost: ${formatINR(lot.cost_total)}</span>
+          <span>Purchase rate: ${formatINR(lot.rate_per_quintal)}/Qtl</span>
+          <span>Cost with linked expenses: ${formatINR(lotCost)}/Qtl</span>
         </div>
         <div class="flex gap-sm mt-sm">
           <button class="btn btn-secondary btn-sm btn-edit-lot" data-lot-id="${lot.id}" aria-label="Edit purchase">

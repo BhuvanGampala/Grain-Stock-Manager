@@ -2,9 +2,14 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   remainingStock,
+  purchaseQuantity,
+  purchaseCost,
   validateSale,
   costPerQuintal,
   profitOnSale,
+  saleCalculation,
+  lotCalculation,
+  ledgerCalculations,
   totalProfit,
   profitByCrop,
   pendingBuyer,
@@ -39,9 +44,32 @@ test("remaining stock and sale validation respect lot quantity", () => {
   assert.equal(validateSale(lot, [sale], 0).valid, false);
 });
 
+test("purchase calculations convert bags and kilograms into quintals and cost", () => {
+  assert.equal(purchaseQuantity(200, 50), 100);
+  assert.equal(purchaseQuantity({ num_bags: 200, kg_per_bag: 50 }), 100);
+  assert.equal(purchaseCost({ num_bags: 200, kg_per_bag: 50, rate_per_quintal: 2000 }), 200000);
+  assert.equal(purchaseQuantity(0, 50), 0);
+});
+
 test("cost per quintal and sale profit include direct expenses and rent", () => {
   assert.equal(costPerQuintal(lot, expenses), 2050);
   assert.equal(profitOnSale(sale, lot, expenses), 9200);
+});
+
+test("sale and lot breakdowns share the complete Stage 5 calculation", () => {
+  assert.deepEqual(saleCalculation(sale, lot, expenses), {
+    revenue: 92000,
+    costPerQuintal: 2050,
+    costOfGoods: 82000,
+    rent: 800,
+    profit: 9200
+  });
+  assert.deepEqual(lotCalculation(lot, [sale], expenses), {
+    remainingStock: 60,
+    costPerQuintal: 2050,
+    soldQuantity: 40,
+    profit: 9200
+  });
 });
 
 test("profit summary separates trading profit from general expenses", () => {
@@ -59,6 +87,30 @@ test("crop summary reports remaining stock, invested amount, sales, and profit",
   assert.equal(summary.invested, 205000);
   assert.equal(summary.sold, 40);
   assert.equal(summary.profit, 9200);
+});
+
+test("ledger summary reports weighted total and per-crop figures without assigning general expenses to a crop", () => {
+  const summary = ledgerCalculations([crop], [lot], [sale], expenses);
+  assert.deepEqual(summary.total, {
+    purchasedQuantity: 100,
+    soldQuantity: 40,
+    stock: 60,
+    invested: 205000,
+    costPerQuintal: 2050,
+    profit: 9200,
+    netProfit: 3200
+  });
+  assert.equal(summary.generalExpenses, 6000);
+  assert.deepEqual(summary.crops[0], {
+    cropId: crop.id,
+    cropName: crop.name,
+    purchasedQuantity: 100,
+    sold: 40,
+    stock: 60,
+    invested: 205000,
+    costPerQuintal: 2050,
+    profit: 9200
+  });
 });
 
 test("buyer and farmer balances subtract linked payments", () => {

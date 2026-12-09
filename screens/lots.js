@@ -5,7 +5,7 @@
 
 import { getScreenElement, registerScreenModule } from "../screens.js";
 import { crops, expenses, lots, sales } from "../db.js";
-import { formatINR, formatDate, formatDateInput, todayInputFormat, remainingStock, purchaseQuantity, purchaseCost, costPerQuintal } from "../calculations.js";
+import { formatINR, formatDate, formatDateInput, todayInputFormat, purchaseQuantity, purchaseCost, lotCalculation, resultStatus, profitStatusClass } from "../calculations.js";
 import { showLoading, hideLoading, showToast } from "../app.js";
 import { requireUserEmail, escapeHtml } from "./screen-utils.js";
 
@@ -368,8 +368,12 @@ function renderLotsList() {
     const crop = allCrops.find(c => c.id === lot.crop_id);
     const cropName = escapeHtml(crop ? crop.name : "Unknown");
     const seller = escapeHtml(lot.seller);
-    const stockRemaining = remainingStock(lot, allSales.filter(sale => sale.lot_id === lot.id));
-    const lotCost = costPerQuintal(lot, allExpenses);
+    const result = lotCalculation(lot, allSales, allExpenses);
+    const stockRemaining = result.remainingStock;
+    const status = resultStatus(result.profit, result.soldQuantity > 0);
+    const statusBadge = result.soldQuantity > 0
+      ? `<span class="badge ${profitStatusClass(result.profit)}">${status.status} ${formatINR(result.profit)}</span>`
+      : `<span class="badge badge-neutral">${status.status}</span>`;
 
     return `
       <div class="card lot-card" data-lot-id="${lot.id}">
@@ -378,7 +382,7 @@ function renderLotsList() {
             <h4 class="font-medium">${cropName}</h4>
             <p class="text-sm text-muted">${formatDate(lot.purchase_date)} • ${seller}</p>
           </div>
-          <span class="badge badge-neutral">${stockRemaining.toFixed(3)} Qtl left</span>
+          <div class="flex gap-sm items-center"><span class="badge badge-neutral">${stockRemaining.toFixed(3)} Qtl left</span>${statusBadge}</div>
         </div>
         <div class="flex justify-between mt-sm text-sm">
           <span>${lot.qty_quintals} Qtl purchased (${lot.num_bags} bags × ${lot.kg_per_bag}kg)</span>
@@ -386,7 +390,7 @@ function renderLotsList() {
         </div>
         <div class="flex justify-between mt-xs text-sm text-muted">
           <span>Purchase rate: ${formatINR(lot.rate_per_quintal)}/Qtl</span>
-          <span>Cost with linked expenses: ${formatINR(lotCost)}/Qtl</span>
+          <span>Cost with linked expenses: ${formatINR(result.costPerQuintal)}/Qtl</span>
         </div>
         <div class="flex gap-sm mt-sm">
           <button class="btn btn-secondary btn-sm btn-edit-lot" data-lot-id="${lot.id}" aria-label="Edit purchase">

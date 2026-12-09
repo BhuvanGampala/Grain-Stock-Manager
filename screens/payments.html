@@ -41,7 +41,7 @@
 
       <div class="form-group">
         <label for="payment-amount" class="form-label">Amount (₹) <span class="text-danger" aria-hidden="true">*</span></label>
-        <input type="number" id="payment-amount" name="amount" class="form-input" required aria-required="true" min="1" step="0.01" inputmode="decimal" placeholder="e.g., 5000.00">
+      <input type="number" id="payment-amount" name="amount" class="form-input" required aria-required="true" min="0.01" step="0.01" inputmode="decimal" placeholder="e.g., 5000.00">
       </div>
 
       <div class="form-group">
@@ -80,7 +80,7 @@
     <svg class="empty-state-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true">
       <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
     </svg>
-    <h3 class="empty-state-title">No Payments Yet</h3>
-    <p class="empty-state-text">Tap "Record Payment" to record your first payment</p>
+    <h3 id="payments-empty-title" class="empty-state-title">No sales yet</h3>
+    <p id="payments-empty-copy" class="empty-state-text">Sales with buyer balances will appear here.</p>
   </div>
 </div>

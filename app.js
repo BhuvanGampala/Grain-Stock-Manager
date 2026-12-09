@@ -48,6 +48,14 @@ async function initApp() {
 
   // Set up navigation click handlers for the bottom nav bar
   setupNavigation();
+  registerServiceWorker();
+}
+
+/** Register the PWA worker on HTTPS or localhost without blocking app startup. */
+function registerServiceWorker() {
+  if (!window.isSecureContext || !("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register("./pwa-sw.js")
+    .catch(error => console.warn("Service worker registration failed:", error));
 }
 
 /**

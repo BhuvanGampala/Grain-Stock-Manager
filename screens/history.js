@@ -6,14 +6,28 @@ import { showToast } from "../app.js";
 
 const labels = { crops: "Crop", lots: "Purchase", sales: "Sale", expenses: "Expense", payments: "Payment" };
 async function initHistory() {
+  const list = document.getElementById("history-list");
+  const empty = document.getElementById("history-empty");
+  const errorState = document.getElementById("history-error");
+  if (!list || !empty) return;
+  const retry = document.getElementById("history-retry");
+  if (retry && retry.dataset.bound !== "true") {
+    retry.dataset.bound = "true";
+    retry.addEventListener("click", initHistory);
+  }
   try {
     const entries = await history.getAllHistory();
-    const list = document.getElementById("history-list");
-    const empty = document.getElementById("history-empty");
-    if (!list || !empty) return;
+    errorState?.classList.add("hidden");
+    list.classList.remove("hidden");
     empty.classList.toggle("hidden", entries.length > 0);
     list.innerHTML = entries.map(renderEntry).join("");
-  } catch (error) { console.error("Failed to load history:", error); showToast("Could not load history"); }
+  } catch (error) {
+    console.error("Failed to load history:", error);
+    list.classList.add("hidden");
+    empty.classList.add("hidden");
+    errorState?.classList.remove("hidden");
+    showToast("Could not load history");
+  }
 }
 
 function renderEntry(entry) {

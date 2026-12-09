@@ -251,66 +251,30 @@ export function storageDays(lot, sales = []) {
   return Math.max(0, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
 }
 
-/**
- * Calculate pending amount from buyer for a sale
- * revenue - payments received
- * @param {Object} sale - Sale object
- * @param {Array} payments - All payments (direction = 'received')
- * @returns {Object} { pending: number, status: string, statusClass: string }
- */
-export function pendingBuyer(sale, payments = []) {
-  const revenue = (parseFloat(sale.quantity_quintals) || 0) * (parseFloat(sale.rate_per_quintal) || 0);
-
-  const received = payments
-    .filter(p => p.direction === 'received' && p.link_id === sale.id)
-    .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
-
-  const pending = revenue - received;
-
-  let status, statusClass;
-  if (pending <= 0) {
-    status = 'Paid';
-    statusClass = 'badge-success';
-  } else if (received > 0) {
-    status = 'Part paid';
-    statusClass = 'badge-warning';
-  } else {
-    status = 'Pending';
-    statusClass = 'badge-danger';
-  }
-
-  return { pending: Math.max(0, pending), status, statusClass };
+/** Calculate the total, paid amount, and remaining balance for a sale or purchase. */
+export function paymentProgress(record, direction, payments = [], excludedPaymentId = "") {
+  const total = direction === "received" ? saleRevenue(record) : purchaseCost(record);
+  const paid = payments
+    .filter(payment => payment.id !== excludedPaymentId && payment.direction === direction && payment.link_id === record?.id)
+    .reduce((sum, payment) => sum + numberOrZero(payment.amount), 0);
+  return { total, paid, pending: Math.max(0, total - paid) };
 }
 
-/**
- * Calculate pending amount owed to farmer for a lot
- * purchase cost - payments made
- * @param {Object} lot - Lot object
- * @param {Array} payments - All payments (direction = 'paid')
- * @returns {Object} { pending: number, status: string, statusClass: string }
- */
+/** Calculate pending buyer money and its readable status. */
+export function pendingBuyer(sale, payments = []) {
+  return paymentStatus(paymentProgress(sale, "received", payments));
+}
+
+/** Calculate pending farmer money and its readable status. */
 export function pendingFarmer(lot, payments = []) {
-  const cost = parseFloat(lot.cost_total) || 0;
+  return paymentStatus(paymentProgress(lot, "paid", payments));
+}
 
-  const paid = payments
-    .filter(p => p.direction === 'paid' && p.link_id === lot.id)
-    .reduce((sum, p) => sum + (parseFloat(p.amount) || 0), 0);
-
-  const pending = cost - paid;
-
-  let status, statusClass;
-  if (pending <= 0) {
-    status = 'Paid';
-    statusClass = 'badge-success';
-  } else if (paid > 0) {
-    status = 'Part paid';
-    statusClass = 'badge-warning';
-  } else {
-    status = 'Pending';
-    statusClass = 'badge-danger';
-  }
-
-  return { pending: Math.max(0, pending), status, statusClass };
+/** Convert a payment balance into Paid, Part paid, or Pending status. */
+function paymentStatus(progress) {
+  if (progress.pending <= 0) return { ...progress, status: "Paid", statusClass: "badge-success" };
+  if (progress.paid > 0) return { ...progress, status: "Part paid", statusClass: "badge-warning" };
+  return { ...progress, status: "Pending", statusClass: "badge-danger" };
 }
 
 /**

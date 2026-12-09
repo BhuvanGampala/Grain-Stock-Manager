@@ -2,28 +2,46 @@
  * pwa-sw.js — Service Worker for Grain Stock Manager PWA.
  *
  * Caches static assets so the app works offline after first visit.
- * Uses "cache first, then network" strategy for static files.
- * Updates cache when a new version is deployed.
+ * Uses "network first, then cache" so it stays current online and available offline.
  *
  * Register this in app.js after checking 'serviceWorker' in navigator.
  */
 
-const CACHE_NAME = 'grain-stock-v1';
+const CACHE_NAME = 'grain-stock-v2';
 const STATIC_ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
+  './screen-map.js',
+  './screens.js',
   './supabase.js',
   './config.js',
   './auth.js',
   './db.js',
   './calculations.js',
-  './payments.js',
-  './export.js',
-  './upload.js',
   './manifest.json',
-  // Chart.js is loaded from CDN - not cached here
+  './assets/grain-stock-192.png',
+  './assets/grain-stock-512.png',
+  './screens/login.html',
+  './screens/dashboard.html',
+  './screens/dashboard.js',
+  './screens/lots.html',
+  './screens/lots.js',
+  './screens/sales.html',
+  './screens/sales.js',
+  './screens/receipt-image.js',
+  './screens/expenses.html',
+  './screens/expenses.js',
+  './screens/crops.html',
+  './screens/crops.js',
+  './screens/payments.html',
+  './screens/payments.js',
+  './screens/history.html',
+  './screens/history.js',
+  './screens/more.html',
+  './screens/more.js',
+  './screens/screen-utils.js'
 ];
 
 // Install: cache static assets
@@ -32,8 +50,6 @@ self.addEventListener('install', (event) => {
     caches.open(CACHE_NAME).then((cache) => {
       console.log('[SW] Caching static assets');
       return cache.addAll(STATIC_ASSETS.map(url => new Request(url, { credentials: 'same-origin' })));
-    }).catch((err) => {
-      console.error('[SW] Install failed:', err);
     })
   );
   // Force activation
@@ -55,10 +71,10 @@ self.addEventListener('activate', (event) => {
     })
   );
   // Claim clients immediately
-  self.clients.claim();
+  event.waitUntil(self.clients.claim());
 });
 
-// Fetch: cache first, then network
+// Fetch: network first, then cache, so a new deployment is picked up promptly.
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   const url = new URL(request.url);
@@ -79,34 +95,20 @@ self.addEventListener('fetch', (event) => {
   }
 
   event.respondWith(
-    caches.match(request).then((cachedResponse) => {
-      if (cachedResponse) {
-        // Serve from cache
-        return cachedResponse;
+    fetch(request).then(async (networkResponse) => {
+      // Don't cache non-success responses.
+      if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
+        return networkResponse;
       }
 
-      // Not in cache - fetch from network
-      return fetch(request).then((networkResponse) => {
-        // Don't cache non-success responses
-        if (!networkResponse || networkResponse.status !== 200 || networkResponse.type !== 'basic') {
-          return networkResponse;
-        }
-
-        // Clone response (can only be read once)
-        const responseToCache = networkResponse.clone();
-
-        caches.open(CACHE_NAME).then((cache) => {
-          cache.put(request, responseToCache);
-        });
-
-        return networkResponse;
-      }).catch(() => {
-        // Offline fallback for HTML pages
-        if (request.headers.get('accept')?.includes('text/html')) {
-          return caches.match('./index.html');
-        }
-      });
-    })
+      // Clone response (can only be read once).
+      await caches.open(CACHE_NAME).then(cache => cache.put(request, networkResponse.clone()));
+      return networkResponse;
+    }).catch(() => caches.match(request).then(cachedResponse => {
+      if (cachedResponse) return cachedResponse;
+      // Offline fallback for HTML pages.
+      if (request.headers.get('accept')?.includes('text/html')) return caches.match('./index.html');
+    }))
   );
 });
 

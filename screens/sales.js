@@ -4,11 +4,12 @@ import { crops, expenses, lots, sales } from "../db.js";
 import { supabase } from "../supabase.js";
 import {
   formatDate, formatDateInput, formatINR, saleCalculation,
-  remainingStock, todayInputFormat, validateSale
+  remainingStock, todayInputFormat, validateSale, resultStatus, profitStatusClass
 } from "../calculations.js";
 import { showLoading, hideLoading, showToast } from "../app.js";
 import { getScreenElement, registerScreenModule } from "../screens.js";
 import { escapeHtml, requireUserEmail } from "./screen-utils.js";
+import { resizeReceiptImage } from "./receipt-image.js";
 
 let saleRows = [];
 let lotRows = [];
@@ -150,7 +151,7 @@ function showReceiptPreview(event) {
   document.getElementById("sale-receipt-preview")?.classList.add("hidden");
   if (!file) return;
   if (file.type !== "image/jpeg") { event.target.value = ""; return showToast("Choose a JPEG image for the receipt"); }
-  if (file.size > 5 * 1024 * 1024) { event.target.value = ""; return showToast("Receipt photos must be smaller than 5 MB"); }
+  if (file.size > 25 * 1024 * 1024) { event.target.value = ""; return showToast("Choose a receipt photo smaller than 25 MB"); }
   receiptPreviewUrl = URL.createObjectURL(file);
   document.getElementById("sale-receipt-img").src = receiptPreviewUrl;
   document.getElementById("sale-receipt-preview")?.classList.remove("hidden");
@@ -246,20 +247,23 @@ async function handleSaleSubmit(event) {
   showLoading(editingSaleId ? "Updating sale..." : "Saving sale...");
   let uploadedPath = "";
   try {
-    const receiptFile = document.getElementById("sale-receipt")?.files?.[0];
-    if (receiptFile) {
+    const selectedReceipt = document.getElementById("sale-receipt")?.files?.[0];
+    if (selectedReceipt) {
+      const receiptFile = await resizeReceiptImage(selectedReceipt);
       const { data: authData } = await supabase.auth.getUser();
       if (!authData.user) throw new Error("Your sign-in has expired. Please sign in again.");
       const safeName = receiptFile.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
       uploadedPath = `${authData.user.id}/${Date.now()}-${safeName}`;
-      const { error } = await supabase.storage.from("receipts").upload(uploadedPath, receiptFile, { contentType: receiptFile.type, upsert: false });
+      const { error } = await supabase.storage.from("receipts").upload(uploadedPath, receiptFile, { contentType: "image/jpeg", upsert: false });
       if (error) throw error;
       saleData.receipt_image_path = uploadedPath;
     }
     if (editingSaleId) {
       await sales.updateSale(editingSaleId, saleData);
-      if (uploadedPath && currentReceiptPath) await supabase.storage.from("receipts").remove([currentReceiptPath]);
-      showToast("Sale updated");
+      const cleanupFailed = uploadedPath && currentReceiptPath
+        ? !(await removeReceipt(currentReceiptPath))
+        : false;
+      showToast(cleanupFailed ? "Sale updated; the old receipt photo could not be removed." : "Sale updated");
     } else {
       await sales.createSale(saleData);
       showToast("Sale saved");
@@ -269,7 +273,7 @@ async function handleSaleSubmit(event) {
   } catch (err) {
     if (uploadedPath) await supabase.storage.from("receipts").remove([uploadedPath]);
     console.error("Failed to save sale:", err);
-    showToast("Could not save sale. Please try again.");
+    showToast(err.message?.toLowerCase().includes("receipt") ? err.message : "Could not save sale. Please try again.");
   } finally {
     hideLoading();
   }
@@ -290,14 +294,29 @@ async function deleteSale(sale) {
   showLoading("Deleting sale...");
   try {
     await sales.deleteSale(sale.id);
-    if (sale.receipt_image_path) await supabase.storage.from("receipts").remove([sale.receipt_image_path]);
-    showToast("Sale deleted");
+    const cleanupFailed = sale.receipt_image_path ? !(await removeReceipt(sale.receipt_image_path)) : false;
+    showToast(cleanupFailed ? "Sale deleted; its receipt photo could not be removed." : "Sale deleted");
     await loadSalesData();
   } catch (err) {
     console.error("Failed to delete sale:", err);
     showToast("Could not delete sale");
   } finally {
     hideLoading();
+  }
+}
+
+/** Remove a private receipt object and report whether Storage confirmed the removal. */
+async function removeReceipt(path) {
+  try {
+    const { error } = await supabase.storage.from("receipts").remove([path]);
+    if (error) {
+      console.error("Could not remove receipt photo:", error);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("Could not remove receipt photo:", error);
+    return false;
   }
 }
 
@@ -314,6 +333,7 @@ function renderSales() {
     const lot = lotRows.find(row => row.id === sale.lot_id);
     const crop = cropRows.find(row => row.id === lot?.crop_id);
     const calculated = saleCalculation(sale, lot, expenseRows);
+    const status = resultStatus(calculated.profit);
     return `
       <article class="card">
         <div class="flex justify-between items-start">
@@ -322,9 +342,10 @@ function renderSales() {
           <strong>${formatINR(calculated.revenue)}</strong>
         </div>
         <p class="text-sm">${Number(sale.quantity_quintals).toFixed(3)} Qtl × ${formatINR(sale.rate_per_quintal)}/Qtl · Cost ${formatINR(calculated.costPerQuintal)}/Qtl</p>
-        <p class="text-sm ${calculated.profit < 0 ? "negative" : "positive"}">Profit after rent: ${formatINR(calculated.profit)} · Rent ${formatINR(calculated.rent)}</p>
+        <p class="text-sm">Rent ${formatINR(calculated.rent)}</p>
+        <span class="badge ${profitStatusClass(calculated.profit)}">${status.status} ${formatINR(calculated.profit)}</span>
         ${sale.notes ? `<p class="text-sm text-muted">${escapeHtml(sale.notes)}</p>` : ""}
-        ${sale.receipt_image_path ? `<button type="button" class="outline-action receipt-link" data-receipt-path="${escapeHtml(sale.receipt_image_path)}">View bill photo</button>` : ""}
+        ${sale.receipt_image_path ? `<button type="button" class="outline-action receipt-link" data-receipt-path="${escapeHtml(sale.receipt_image_path)}" aria-label="View receipt photo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h7l5 5v13H7zM14 3v6h5M10 13h6M10 17h6"/></svg><span>View receipt photo</span></button>` : ""}
         <div class="flex gap-sm mt-sm">
           <button class="btn btn-secondary btn-sm" data-action="edit" data-sale-id="${escapeHtml(sale.id)}">Edit</button>
           <button class="btn btn-danger btn-sm" data-action="delete" data-sale-id="${escapeHtml(sale.id)}">Delete</button>

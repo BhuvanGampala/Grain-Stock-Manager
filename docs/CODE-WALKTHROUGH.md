@@ -4,7 +4,7 @@ This document explains every file in plain language. Updated after each build st
 
 ---
 
-## Local Implementation Walkthrough (Stages 2-6)
+## Local Implementation Walkthrough (Stages 2-8)
 
 ### Root Files
 
@@ -12,7 +12,7 @@ This document explains every file in plain language. Updated after each build st
 |------|--------------|
 | `index.html` | **App shell.** Contains the header, bottom navigation, and empty `<section>` containers for each of the 8 screens. Screen HTML is fetched dynamically from `screens/*.html`. Also has the loading overlay, toast container, and image modal. Loads Chart.js from CDN and `app.js` as the entry point. |
 | `style.css` | **All styles.** Mobile-first with CSS custom properties for colors, spacing, touch targets. Supports light/dark mode automatically. Big buttons (48px min), readable text (16px base), numeric keypads on number inputs. Components: forms, cards, tables, badges, modals, nav bar, stats grid, charts, empty states, photo preview. |
-| `app.js` | **Main router + global wiring.** Connects the Supabase client to `db.js`, starts auth-state listening, checks for an existing session, and routes to Dashboard or Login. `showScreen()` fetches screen markup, binds auth controls after the login form has been inserted, and updates navigation. |
+| `app.js` | **Main router + global wiring.** Connects the Supabase client to `db.js`, starts auth-state listening, checks for an existing session, routes to Dashboard or Login, and registers the service worker on secure origins. `showScreen()` fetches screen markup, binds auth controls after the login form has been inserted, and updates navigation. |
 | `supabase.js` | **Creates the Supabase client.** Imports `SUPABASE_URL` and `SUPABASE_ANON_KEY` from `config.js`. Creates one client instance with `persistSession: true` so login survives page reloads. Exports `supabase` for all other files to import. |
 | `config.js` | **Runtime config.** Exports `SUPABASE_URL` and `SUPABASE_ANON_KEY` — both filled in with the project's values. No secrets here; the anon key is public by design. |
 | `auth.js` | **Login/logout/session.** `initAuth()` listens for Supabase session changes. `bindAuthControls()` attaches the login form and logout button after their elements exist. `handleLogin()` calls `supabase.auth.signInWithPassword()` and shows distinct messages for an unconfirmed email and invalid credentials. |
@@ -20,8 +20,8 @@ This document explains every file in plain language. Updated after each build st
 | `calculations.js` | **All business logic in one file.** Pure functions include `purchaseQuantity`, `purchaseCost`, `remainingStock`, `costPerQuintal`, `saleCalculation`, `lotCalculation`, `ledgerCalculations`, payment helpers, and display formatters. |
 | `screens.js` | **Dynamic screen loader.** Fetches screen HTML from `screens/*.html` via `fetch()`, caches it in a `Map`, injects into the corresponding `<section>`. Maintains a `screenModules` map of init functions (registered by each screen module). Exports `loadScreen(name)`, `initScreen(name)`, `registerScreenModule(name, fn)`, `getScreenElement(name)`. |
 | `screen-map.js` | Maps each screen name to its section ID. Both the router and screen loader use this shared map. |
-| `manifest.json` | **PWA manifest.** Tells the browser the app name, icons, theme color, display mode (standalone), and start URL. Required for "Add to Home Screen". |
-| `pwa-sw.js` | **Service worker.** Caches static assets so the app works offline after first visit. Updates cache on new deployments. |
+| `manifest.json` | **PWA manifest.** Tells the browser the app name, 192px and 512px PNG icons, theme color, display mode (standalone), and start URL. |
+| `pwa-sw.js` | **Service worker.** Caches the app shell and screen assets for offline loading; Supabase data requests remain online-only. Cache versions replace older cached assets after deployment. |
 | `README.md` | **Project overview.** What the app does, tech stack, folder structure, setup checklist, formatting rules, security notes. |
 | `docs/CODE-WALKTHROUGH.md` | **This file.** Per-file explanations. Extended after each stage. |
 
@@ -36,13 +36,16 @@ This document explains every file in plain language. Updated after each build st
 | `screens/sales.html` | Sales list + record/edit sale form. |
 | `screens/expenses.html` | Expenses list + add/edit expense form. |
 | `screens/crops.html` | Crops list + add/edit crop form. |
-| `screens/payments.html` | Payments list + add/edit payment form. |
-| `screens/history.html` | History table (date, table, record ID, operation, changed by). |
-| `screens/lots.js` | **Lots screen module.** Handles purchase creation/editing, crop filtering, remaining-stock display, seller suggestions, and adding a crop from the purchase form. Uses the signed-in email for audit fields and leaves generated quantity/cost columns to the database. |
-| `screens/sales.js` | **Sales screen module.** Handles sale listing, crop filtering, lot selection, stock validation, sale editing/deletion, receipt storage, and displays revenue, cost per quintal, and profit after rent from the shared calculation module. |
+| `screens/payments.html` | Money view with buyer/farmer balances, payment form, payment history, and expense overview. |
+| `screens/history.html` | History list, empty state, and retry state for audit records. |
+| `screens/lots.js` | **Lots screen module.** Handles purchase creation/editing, crop filtering, remaining-stock and lot result display, seller suggestions, and adding a crop from the purchase form. Uses the signed-in email for audit fields and leaves generated quantity/cost columns to the database. |
+| `screens/sales.js` | **Sales screen module.** Handles sale listing, crop filtering, lot selection, stock validation, sale editing/deletion, receipt storage, and displays revenue, cost per quintal, and profit/loss/break-even after rent from the shared calculation module. |
+| `screens/receipt-image.js` | Resizes selected JPEG receipts to a maximum 1920px edge and 5 MB before upload. |
 | `screens/expenses.js` | **Expenses screen module.** Handles general and lot-linked expense create/edit/delete, lot selection, and crop filtering. |
 | `screens/crops.js` | **Crops screen module.** Handles crop creation, renaming, and deletion when no lots reference the crop. |
 | `screens/screen-utils.js` | Shared helpers for escaping user text in generated HTML and getting the signed-in email for audit fields. |
+| `screens/more.js` | Loads the family account label and exports all six database tables to CSV in ordered pages. |
+| `assets/grain-stock-192.png`, `assets/grain-stock-512.png` | PWA install and home-screen icons, also used by the browser tab and iOS home-screen link. |
 
 ### Supabase Folder
 
@@ -94,7 +97,7 @@ This document explains every file in plain language. Updated after each build st
 - **Module registration:** Each screen module (e.g., `screens/lots.js`) calls `registerScreenModule("lots", initLotsScreen)` at the bottom. `screens.js` maintains a `screenModules` Map.
 - **Init is idempotent:** `loadScreen()` checks `section.dataset.loaded` before fetching. `initScreen()` only runs if a module is registered.
 - **Lazy module loading:** `initScreen()` imports the matching screen behavior module the first time a user opens a screen. Each module registers its initializer with `screens.js`.
-- **Current limitation:** Payments and History workflows, CSV export, and service-worker registration remain unfinished. Receipt photo upload works in the Sales module, but browser-side resizing is still pending. The user has confirmed login and Stage 4 crop, purchase, sale, and expense flows work.
+- **Stages 5-8:** Shared calculations power purchase, sale, lot, and dashboard results. Stage 7 adds payment tracking and management, profit/loss result badges, and readable audit history. Stage 8 adds resized receipt uploads, six-table CSV export, and service-worker registration for the app shell and screens.
 - **No build step:** Uses native `fetch()` and ES modules. Works on GitHub Pages.
 
 ---
@@ -281,10 +284,10 @@ index.html
 |-----------|---------------|---------------|
 | 3 | Login with the shared Supabase account | User confirmed login works |
 | 4 | Crop, purchase, sale, and expense flows | User confirmed all four flows work |
-| 5 | Stock, cost per quintal, and profit calculations | Implemented locally; user walkthrough is pending |
-| 6 | Dashboard totals, crop breakdown, filter, and chart | Implemented locally; user review is pending |
-| 7 | Payments, result status, and history screen | Work remains; payment caps need enforcement |
-| 8 | Receipt resizing, CSV export, and service-worker registration | Receipt storage flow exists; resizing, export, and registration remain |
+| 5 | Stock, cost per quintal, and profit calculations | Implemented, unit-tested locally, and pushed |
+| 6 | Dashboard totals, crop breakdown, filter, and chart | Implemented and pushed |
+| 7 | Payments, result status, and history screen | Implemented locally; user walkthrough pending |
+| 8 | Receipt resizing, CSV export, and service-worker registration | Implemented locally; user walkthrough pending |
 | 9 | Verify keep-alive workflow and GitHub secrets | Workflow exists; Actions run not verified |
 
 ### Stage 5 Calculation Flow
@@ -297,6 +300,21 @@ index.html
 - `lotCalculation()` and `ledgerCalculations()` provide per-lot, overall, and per-crop figures. General expenses stay separate and are not assigned arbitrarily to a crop.
 - The purchase form, lot list, sale preview/list, and dashboard consume these shared calculations rather than reimplementing the formulas in screen code.
 
+### Stage 7 Payment and History Flow
+
+- `paymentProgress()` totals the linked sale or purchase amount and payments recorded against it. `pendingBuyer()` and `pendingFarmer()` use that shared result to show paid, part-paid, or pending status.
+- `screens/payments.js` filters buyer/farmer records by crop, optionally hides settled balances, and renders each payment with its date, mode, and reference. Add/edit submissions validate a positive amount with two decimal places and reject amounts above the outstanding balance. Deletion requires confirmation.
+- Payment writes use the existing `payments` CRUD methods in `db.js`. The audit triggers already defined in `supabase/setup.sql` capture payment inserts, edits, and deletes; no schema change is needed for these app changes.
+- `screens/lots.js` and `screens/sales.js` show profit, loss, break-even, or not-sold status using shared calculations.
+- `screens/history.js` reads the newest audit rows and shows changed fields with before/after values. If the read fails, it replaces stale content with a retry action.
+
+### Stage 8 Receipt, Export, and PWA Flow
+
+- `screens/receipt-image.js` decodes the selected JPEG in the browser, scales its longest edge to at most 1920 pixels, and compresses it until it fits the 5 MB app upload limit. The Sales screen uploads the resized JPEG to the private `receipts` bucket.
+- When a sale's receipt is replaced or the sale is deleted, `screens/sales.js` removes the previous object. A failed cleanup is reported separately from the successful database change so the user knows a file may remain in Storage.
+- The More screen's CSV export includes `crops`, `lots` (named purchases in the file), `sales`, `expenses`, `payments`, and `history`. It fetches ordered pages to avoid a single-response row cap, quotes cell values, and neutralizes spreadsheet formula prefixes. Receipt image paths are included in sales rows; image bytes are not.
+- `registerServiceWorker()` in `app.js` registers `pwa-sw.js` on HTTPS and localhost. The versioned cache includes the root HTML, styles, app modules, and screen markup/modules. Supabase calls and the remotely loaded Chart.js library are not cached, so live data and charts require connectivity.
+
 ---
 
-*Walkthrough reflects local Stage 5 and Stage 6 work; user review of both stages is pending.*
+*Walkthrough reflects local Stage 5-8 work. Stages 7 and 8 have not yet been reviewed by the user; no tests were run for those stages.*

@@ -10,7 +10,7 @@ A mobile-first web app for tracking grain purchases, sales, expenses, and profit
 - Responsive dashboard with crop filters and a six-month trading chart
 - Purchase, sale, expense, crop, and buyer/farmer payment workflows
 - Change history, private receipt photo uploads, and CSV ledger export
-- Installable app manifest; service worker registration is still pending
+- Browser-resized receipt photos and an installable app manifest with a service worker
 
 ## Folder Structure
 ```
@@ -27,6 +27,9 @@ Grain Stock Manager/
 |-- auth.js
 |-- manifest.json
 |-- pwa-sw.js
+|-- assets/
+|   |-- grain-stock-192.png
+|   `-- grain-stock-512.png
 |-- screens/
 |   |-- login.html
 |   |-- dashboard.html
@@ -35,6 +38,7 @@ Grain Stock Manager/
 |   |-- lots.js
 |   |-- sales.html
 |   |-- sales.js
+|   |-- receipt-image.js
 |   |-- expenses.html
 |   |-- expenses.js
 |   |-- crops.html
@@ -52,13 +56,13 @@ Grain Stock Manager/
 ```
 ## Current Status
 
-The current local checkout contains the Figma-based screens, Stage 5
-calculation integration, and Stage 6 dashboard work. You confirmed login and
-the Stage 4 crop, purchase, sale, and expense flows work. Stage 5 has 9 passing
-local calculation unit tests; Stage 5 and Stage 6 are ready for your review.
-Payments/history, CSV export, service-worker registration, and some receipt/PWA
-work remain. Changes in the local checkout are not pushed until committed and
-published.
+The current local checkout contains the Figma-based screens and Stages 5-8.
+You confirmed login and the Stage 4 crop, purchase, sale, and expense flows
+work. The Stage 5 calculation suite passed 9 local unit tests before Stage 7
+work began. Stages 7 and 8 are implemented locally and ready for walkthrough;
+they have not been tested or pushed. Stage 8 adds in-browser receipt resizing,
+full six-table CSV export, and service-worker registration. Current local
+changes are not pushed until committed and published.
 
 ### Stage 5: Calculation Walkthrough
 
@@ -86,6 +90,26 @@ stock, invested amount, average cost, quantity sold, and profit for each crop.
 The chart marks monthly losses in red and includes the year in month labels.
 If dashboard data cannot load, the summary is hidden and a retry action is
 shown rather than leaving stale totals on screen.
+
+### Stage 7: Payments, Results, and History
+
+The Money screen shows buyer balances from sales and farmer balances from
+purchases. Users can record partial payments, see dated payment entries, and
+edit or delete an entry. The app validates payment amounts against the current
+remaining balance. Crop and pending-only filters help find balances; the
+Expenses view provides a filtered overview and a shortcut to add an expense.
+Purchase and sale cards show whether the result is a profit, loss, break-even,
+or not sold yet. History lists database-audited inserts, updates, and deletes,
+including the changed values, and offers a retry state if it cannot load.
+
+### Stage 8: Receipts, CSV Export, and PWA
+
+Receipt photos are resized in the browser before upload to the private
+Supabase `receipts` bucket. The More screen exports crops, purchases, sales,
+expenses, payments, and history to a CSV file. Sales rows include receipt
+paths, but the photo files are not part of the export. The service worker
+caches the app shell and screens for offline loading; live data and Supabase
+actions still need a connection.
 
 ## Stage 2: Supabase Setup Checklist
 
